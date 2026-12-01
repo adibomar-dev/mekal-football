@@ -49,7 +49,7 @@ const summarise = (scenario: Scenario, seed: number): MatchSummary => {
     }
     const stats = computeStats(events, snapshot, match.roster)
     const activations: Record<string, number> = {}
-    match.activations.forEach(({ playstyle }) => { activations[playstyle] = (activations[playstyle] ?? 0) + 1 })
+    snapshot.playstyles.forEach(({ playstyle, activations: count }) => { activations[playstyle] = (activations[playstyle] ?? 0) + count })
     const linked: Record<string, number> = {}
     events.forEach((event) => event.playstyles.forEach((id) => { linked[`${id}:${event.type}`] = (linked[`${id}:${event.type}`] ?? 0) + 1 }))
     const { home, away } = stats.teams

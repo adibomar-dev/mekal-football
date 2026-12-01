@@ -5,7 +5,9 @@ import AvailabilityTabs from '@/components/xi/AvailabilityTabs.vue'
 import PlaystyleChips from '@/components/player/PlaystyleChips.vue'
 import { useSquadBuilder, type Target } from '@/composables/useSquadBuilder'
 import type { GroupFilter } from '@/composables/usePlayers'
-import { FIT_LABEL, FIT_TONE } from '@/utils/positionFit'
+import PlayerCard from '@/components/cards/PlayerCard.vue'
+import CaptainArmband from '@/components/xi/CaptainArmband.vue'
+import { describeAssessment, FIT_LABEL, FIT_TONE } from '@/utils/positionFit'
 import { AVAILABILITY_TABS, availabilityCounts, CANDIDATE_SORTS, filterPool, groupCounts, type Availability, type CandidateSort } from '@/utils/squadSelection'
 import type { Player } from '@/types/player'
 import placeholder from '@/assets/cards/player-placeholder.webp'
@@ -33,8 +35,17 @@ const isCaptain = computed(() => !!occupant.value && builder.captainId.value ===
 const swapping = computed(() => builder.swapFrom.value !== null)
 const inspection = computed(() => (target.value && occupantId.value ? builder.assessmentAt(target.value, occupantId.value) : null))
 const pool = computed(() => builder.candidates(target.value, sort.value).filter(({ player }) => player.id !== occupantId.value))
-const tabCounts = computed(() => availabilityCounts(pool.value))
-const counts = computed(() => groupCounts(pool.value, availability.value, query.value))
+// A pitch spot can be filled from the bench, so subs join the Available tab there. Bench spots keep Available to unassigned players only.
+const subsEligible = computed(() => target.value?.kind === 'slot')
+const scopedPool = (tab: Availability) => (tab === 'available' && subsEligible.value ? pool.value.filter(({ location }) => !location || location.kind === 'bench') : null)
+const tabCounts = computed(() => {
+    const base = availabilityCounts(pool.value)
+    return subsEligible.value ? { ...base, available: base.available + base.bench } : base
+})
+const counts = computed(() => {
+    const scoped = scopedPool(availability.value)
+    return scoped ? groupCounts(scoped, 'all', query.value) : groupCounts(pool.value, availability.value, query.value)
+})
 const tabLabel = computed(() => AVAILABILITY_TABS.find((tab) => tab.id === availability.value)?.label ?? 'All')
 const filtering = computed(() => Boolean(query.value.trim()) || group.value !== 'ALL')
 
@@ -44,7 +55,10 @@ const context = computed(() => {
     return target.value.kind === 'bench' ? `Bench ${target.value.index + 1}` : targetPosition.value
 })
 
-const rows = computed(() => filterPool(pool.value, { availability: availability.value, group: group.value, query: query.value }))
+const rows = computed(() => {
+    const scoped = scopedPool(availability.value)
+    return filterPool(scoped ?? pool.value, { availability: scoped ? 'all' : availability.value, group: group.value, query: query.value })
+})
 
 const emptyMessage = computed(() => {
     if (filtering.value) return `No players in ${tabLabel.value} match your search or position filter.`
@@ -106,11 +120,6 @@ const removeOccupant = () => {
     emit('picked')
 }
 
-const swapOccupant = () => {
-    if (target.value) builder.startSwap(target.value)
-    emit('picked')
-}
-
 const toggleCaptain = () => {
     if (occupant.value) builder.toggleCaptain(occupant.value.id)
 }
@@ -153,19 +162,30 @@ onBeforeUnmount(() => {
             </div>
 
             <div v-if="occupant && !swapping" class="pool__inspect">
-                <p class="pool__inspect-name">{{ occupant.name }}<span v-if="isCaptain" class="pool__captain">C</span></p>
-                <dl class="pool__breakdown">
-                    <div><dt>Base</dt><dd class="num">{{ occupant.overall }}</dd></div>
-                    <template v-if="inspection">
-                        <div><dt>{{ inspection.position }} fit</dt><dd class="num" :class="`is-${FIT_TONE[inspection.fit]}`">{{ Math.round(inspection.multiplier * 100) }}%</dd></div>
-                        <div><dt>Effective</dt><dd class="num" :class="`is-${FIT_TONE[inspection.fit]}`">{{ inspection.effective }}<small v-if="inspection.delta"> {{ inspection.delta }}</small></dd></div>
-                    </template>
-                </dl>
-                <PlaystyleChips v-if="occupant.traits.length" :traits="occupant.traits" :size="28" />
+                <div class="pool__inspect-card" aria-hidden="true">
+                    <PlayerCard :player="occupant" variant="mini" :holo="false" :captain="isCaptain" :label="occupant.nickname ?? occupant.name.split(' ')[0]" :overall="inspection?.effective" />
+                </div>
+                <div class="pool__inspect-info">
+                    <p class="pool__inspect-name">{{ occupant.name }}</p>
+                    <p class="pool__inspect-role">
+                        <span class="pool__inspect-pos">{{ inspection?.position ?? occupant.position }}</span>
+                        <span v-if="inspection" class="pool__fit" :class="`is-${FIT_TONE[inspection.fit]}`" :title="describeAssessment(inspection)">
+                            <span class="pool__fit-dot" aria-hidden="true" />{{ FIT_LABEL[inspection.fit] }}<span class="pool__fit-pct num">{{ Math.round(inspection.multiplier * 100) }}%</span>
+                        </span>
+                    </p>
+                </div>
+                <p class="pool__inspect-rating" :aria-label="inspection && inspection.delta ? `Effective overall ${inspection.effective}, base ${occupant.overall}` : `Overall ${occupant.overall}`">
+                    <span class="pool__inspect-ovr num" :class="inspection && inspection.delta < 0 ? `is-${FIT_TONE[inspection.fit]}` : ''">{{ inspection?.effective ?? occupant.overall }}</span>
+                    <s v-if="inspection && inspection.delta" class="pool__inspect-base num">{{ occupant.overall }}</s>
+                    <span class="pool__inspect-unit">OVR</span>
+                </p>
                 <div class="pool__actions">
-                    <button v-if="target?.kind === 'slot'" class="pool__action" :class="{ 'is-on': isCaptain }" type="button" :aria-pressed="isCaptain" @click="toggleCaptain">{{ isCaptain ? 'Captain' : 'Make captain' }}</button>
-                    <button class="pool__action" type="button" @click="swapOccupant">Move</button>
-                    <button class="pool__action" type="button" @click="removeOccupant">Remove</button>
+                    <button v-if="target?.kind === 'slot'" class="pool__action pool__action--captain" :class="{ 'is-on': isCaptain }" type="button" :aria-pressed="isCaptain" :title="isCaptain ? 'Remove captaincy' : 'Make captain'" @click="toggleCaptain">
+                        <CaptainArmband class="pool__armband" :active="isCaptain" />{{ isCaptain ? 'Captain' : 'Make captain' }}
+                    </button>
+                    <button class="pool__action pool__action--danger" type="button" title="Remove from squad" @click="removeOccupant">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>Remove
+                    </button>
                 </div>
             </div>
         </header>
@@ -304,85 +324,136 @@ onBeforeUnmount(() => {
 
 .pool__inspect {
     display: grid;
-    gap: var(--space-2);
-    padding: var(--space-3);
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    grid-template-areas:
+        'card info rating'
+        'card actions actions';
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
     border-radius: 6px;
     background: rgb(248 250 252 / 0.03);
 }
 
-.pool__inspect-name {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-weight: 700;
+.pool__inspect-card {
+    grid-area: card;
+    align-self: start;
 }
 
-.pool__captain {
-    display: grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--c-accent);
-    font-size: 0.625rem;
-    font-weight: 900;
-    color: var(--c-on-accent);
+.pool__inspect-card :deep(.card) {
+    --w: 56px;
 }
 
-.pool__breakdown {
-    display: flex;
-    margin: 0;
-}
-
-.pool__breakdown > div {
+.pool__inspect-info {
+    grid-area: info;
     display: grid;
     gap: 2px;
-    padding-inline: var(--space-4);
+    min-width: 0;
 }
 
-.pool__breakdown > div:first-child {
-    padding-left: 0;
+.pool__inspect-name {
+    overflow: hidden;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
-.pool__breakdown > div + div {
-    border-left: 1px solid var(--c-line);
-}
-
-.pool__breakdown dt {
-    font-size: 0.6875rem;
+.pool__inspect-role {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px var(--space-2);
+    font-size: 0.75rem;
     color: var(--c-text-muted);
 }
 
-.pool__breakdown dd {
-    margin: 0;
-    font-size: 1.25rem;
-    font-stretch: 62%;
-    font-weight: 900;
+.pool__inspect-pos {
+    font-weight: 700;
+    color: var(--c-text);
+}
+
+.pool__fit {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 600;
+}
+
+.pool__fit-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.pool__fit-pct {
+    color: var(--c-text-muted);
+}
+
+.pool__inspect-rating {
+    grid-area: rating;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
     line-height: 1;
 }
 
-.pool__breakdown small {
-    font-size: 0.75rem;
+.pool__inspect-ovr {
+    font-size: 1.75rem;
+    font-stretch: 62%;
+    font-weight: 900;
+}
+
+.pool__inspect-base {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--c-text-faint);
+}
+
+.pool__inspect-unit {
+    font-size: var(--fs-label);
+    font-weight: 650;
+    color: var(--c-text-muted);
 }
 
 .pool__actions {
+    grid-area: actions;
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-1);
-    margin-left: -8px;
+    margin-left: -6px;
 }
 
 .pool__action {
-    min-height: 32px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 0 8px 0 6px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
     background: none;
     color: var(--c-text-muted);
     font: inherit;
-    font-size: var(--fs-small);
+    font-size: 0.75rem;
     font-weight: 650;
     cursor: pointer;
+    transition: background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
+}
+
+.pool__action svg {
+    width: 14px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.pool__armband {
+    width: 20px;
+    flex: none;
 }
 
 .pool__action:hover {
@@ -390,8 +461,25 @@ onBeforeUnmount(() => {
     color: var(--c-text);
 }
 
+.pool__action:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: -2px;
+}
+
 .pool__action.is-on {
+    border-color: rgb(245 163 11 / 0.35);
+    background: var(--c-accent-soft);
     color: var(--c-accent);
+}
+
+.pool__action--danger {
+    margin-left: auto;
+    color: rgb(248 113 113 / 0.75);
+}
+
+.pool__action--danger:hover {
+    background: rgb(248 113 113 / 0.1);
+    color: var(--c-danger);
 }
 
 .pool__controls {

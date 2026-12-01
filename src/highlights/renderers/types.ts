@@ -12,6 +12,8 @@ export interface RendererScene {
 export interface RenderBadge {
     playerId: string
     playstyle: string
+    /** 0–1 opacity for the entrance and exit fade. */
+    alpha: number
 }
 
 // Called once per rendered frame with the elapsed real time. Returns what to draw; the renderer never changes it.

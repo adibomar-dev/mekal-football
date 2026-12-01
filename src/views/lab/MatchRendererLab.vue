@@ -1,99 +1,148 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { CameraMode } from '@/highlights/camera'
-import type { Playback, PlaybackSpeed, PlaybackState } from '@/highlights/playback'
+import type { AssetMetadata } from '@/highlights/metadata'
 import type { MatchRenderer } from '@/highlights/renderers/types'
+import { describe } from '@/match/commentary'
+import { teamInfo } from '@/match/kits'
+import type { prepareScenario as Prepare } from '@/match/scenarioPlayback'
+import type { Stage } from '@/match/stage'
+import { SCENARIOS } from '@/matchcore/scenarios'
 
-const SPEEDS: PlaybackSpeed[] = [1, 2, 4]
+// Dev-only MatchCore lab: pick a validation scenario (source: src/matchcore/scenarios.ts). The scenario is simulated
+// in full first, then played back through the production stage and Phaser renderer.
 
-const stage = ref<HTMLElement | null>(null)
+type Prepared = ReturnType<typeof Prepare>
+
+const SPEEDS = [0.5, 1, 2, 4] as const
+const HOME = teamInfo('home', 'Home', 'HOM', 'Mekal/Mekal_Home.png', 'Mekal/Mekal_GK_Green.png')
+const AWAY = teamInfo('away', 'Away', 'AWY', 'Plain/Plain_SkyBlue.png', 'Goalkeeper/GK_Orange.png')
+
+const canvas = ref<HTMLElement | null>(null)
 const status = ref<'loading' | 'ready' | 'error'>('loading')
 const error = ref('')
-const state = shallowRef<PlaybackState | null>(null)
-const cameraMode = ref<CameraMode>('follow')
-let playback: Playback | null = null
+const index = ref(0)
+const t = ref(0)
+const playing = ref(true)
+const speed = ref<(typeof SPEEDS)[number]>(1)
+const cameraMode = ref<CameraMode>('tactical')
+const prepared = shallowRef<Prepared | null>(null)
+let stage: Stage | null = null
 let renderer: MatchRenderer | null = null
-let lastIndex = -1
+let metadata: AssetMetadata | null = null
+let modules: { prepareScenario: typeof Prepare; createStage: typeof import('@/match/stage').createStage; createCameraController: typeof import('@/highlights/camera').createCameraController; createPhaserRenderer: typeof import('@/highlights/renderers/phaserRenderer').createPhaserRenderer } | null = null
 
-const lines = computed(() => (state.value?.commentary ?? []).slice(-3).reverse())
-const progress = computed(() => (state.value ? Math.min(1, state.value.t / state.value.script.duration) : 0))
+const scenario = computed(() => SCENARIOS[index.value]!)
+const names = computed(() => new Map((prepared.value?.roster ?? []).map((entry) => [entry.id, entry.name])))
+const context = { name: (id: string | null) => names.value.get(id ?? '') ?? '', team: (side: 'home' | 'away' | null) => (side === 'away' ? 'Away' : 'Home') }
+const revealed = computed(() => (prepared.value?.events ?? []).filter((event) => event.t <= t.value))
+const lines = computed(() => revealed.value.flatMap((event) => {
+    const text = describe(event, context, true) ?? (['throw_in', 'goal_kick', 'pass_completed', 'dribble', 'possession_change'].includes(event.type) ? `${event.type.replace('_', ' ')}: ${context.name(event.playerId)}` : null)
+    return text ? [{ id: event.id, text: `${event.t.toFixed(1)}s · ${text}` }] : []
+}).slice(-4).reverse())
+const score = computed(() => revealed.value.at(-1)?.score ?? { home: 0, away: 0 })
+const progress = computed(() => Math.min(1, t.value / scenario.value.duration))
+
+// Live speed readout per player, measured from the engine frames (m/s).
+const readout = computed(() => {
+    const store = prepared.value?.store
+    if (!store) return []
+    return (prepared.value?.roster ?? []).flatMap((entry) => {
+        const a = store.position(entry.index, Math.max(0, t.value - 0.1))
+        const b = store.position(entry.index, t.value)
+        return a && b ? [{ id: entry.id, name: entry.name, speed: Math.hypot(b.x - a.x, b.y - a.y) / 0.1, x: b.x }] : []
+    })
+})
+
+const mount = async () => {
+    if (!modules || !metadata || !canvas.value) return
+    renderer?.destroy()
+    const run = modules.prepareScenario(scenario.value)
+    prepared.value = run
+    stage = modules.createStage(metadata.characters, run.roster, run.store)
+    stage.ingest(run.events)
+    t.value = 0
+    playing.value = true
+    const camera = modules.createCameraController()
+    renderer = modules.createPhaserRenderer(canvas.value, metadata, { home: HOME, away: AWAY, players: run.roster.map(({ id, side, number, name, goalkeeper }) => ({ id, side, number, name, goalkeeper })), pitch: { length: 105, width: 68 } }, (delta) => {
+        if (playing.value) t.value = Math.min(run.duration, t.value + delta * speed.value)
+        const frame = stage?.frameAt(t.value) ?? null
+        return { frame, camera: frame ? camera.target(frame, cameraMode.value) : { center: { x: 52.5, y: 34 }, zoom: 'pitch' } }
+    })
+    await renderer.ready
+}
 
 onMounted(async () => {
     try {
-        const [{ loadMetadata }, { buildHighlights, HOME, AWAY }, { createPlayback }, { createCameraController }, { createPhaserRenderer }] = await Promise.all([
+        const [{ loadMetadata }, { prepareScenario }, { createStage }, { createCameraController }, { createPhaserRenderer }] = await Promise.all([
             import('@/highlights/metadata'),
-            import('@/highlights/scenarios'),
-            import('@/highlights/playback'),
+            import('@/match/scenarioPlayback'),
+            import('@/match/stage'),
             import('@/highlights/camera'),
             import('@/highlights/renderers/phaserRenderer')
         ])
-        const metadata = await loadMetadata()
-        const scripts = buildHighlights(metadata.characters)
-        const camera = createCameraController()
-        playback = createPlayback(scripts, metadata.characters, (next) => {
-            if (next.index !== lastIndex) {
-                lastIndex = next.index
-                camera.reset()
-            }
-            state.value = next
-        })
-        state.value = playback.state()
-        playback.pause()
-        if (!stage.value) return
-        const active = playback
-        renderer = createPhaserRenderer(stage.value, metadata, { home: HOME, away: AWAY, players: scripts[0]!.players }, (delta) => {
-            const frame = active.tick(delta)
-            return { frame, camera: camera.target(frame, cameraMode.value) }
-        })
-        await renderer.ready
+        modules = { prepareScenario, createStage, createCameraController, createPhaserRenderer }
+        metadata = await loadMetadata()
+        await mount()
         status.value = 'ready'
-        playback.replay()
     } catch (cause) {
         status.value = 'error'
-        error.value = cause instanceof Error ? cause.message : 'The match renderer could not start.'
+        error.value = cause instanceof Error ? cause.message : 'The lab could not start.'
     }
 })
+
+watch(index, () => void mount())
 
 onBeforeUnmount(() => {
     renderer?.destroy()
     renderer = null
-    playback = null
 })
 
-const toggle = () => (state.value?.playing ? playback?.pause() : playback?.play())
+const replay = () => {
+    t.value = 0
+    playing.value = true
+}
 </script>
 
 <template>
     <main class="lab">
         <header class="lab__board">
             <RouterLink to="/" class="lab__back" aria-label="Back to Mekal FC">←</RouterLink>
-            <div v-if="state" class="lab__score" aria-live="polite">
-                <span class="lab__team">{{ state.script.home.short }}</span>
-                <span class="lab__goals num">{{ state.score.home }} – {{ state.score.away }}</span>
-                <span class="lab__team">{{ state.script.away.short }}</span>
-                <span class="lab__clock num">{{ state.clock }}</span>
+            <div class="lab__score" aria-live="polite">
+                <span class="lab__team">HOME</span>
+                <span class="lab__goals num">{{ score.home }} – {{ score.away }}</span>
+                <span class="lab__team">AWAY</span>
+                <span class="lab__clock num">{{ t.toFixed(1) }}s</span>
             </div>
-            <p v-if="state" class="lab__title">{{ state.script.title }} <span class="num">{{ state.index + 1 }}/3</span></p>
+            <label class="lab__title">
+                <span class="sr-only">Scenario</span>
+                <select v-model.number="index" class="lab__select">
+                    <option v-for="(item, position) in SCENARIOS" :key="item.id" :value="position">{{ item.title }}</option>
+                </select>
+            </label>
         </header>
 
         <div class="lab__stage">
-            <div ref="stage" class="lab__canvas" />
-            <p v-if="status === 'loading'" class="lab__status" role="status">Loading the match…</p>
+            <div ref="canvas" class="lab__canvas" />
+            <p v-if="status === 'loading'" class="lab__status" role="status">Simulating…</p>
             <p v-else-if="status === 'error'" class="lab__status lab__status--error" role="alert">{{ error }}</p>
             <span class="lab__progress" aria-hidden="true"><span :style="{ transform: `scaleX(${progress})` }" /></span>
         </div>
 
-        <section class="lab__commentary" aria-live="polite" aria-label="Commentary">
-            <p v-for="(line, index) in lines" :key="`${state?.index}-${line.t}`" :class="{ 'is-latest': index === 0 }">{{ line.text }}</p>
-            <p v-if="!lines.length" class="lab__muted">Kick-off…</p>
+        <section class="lab__commentary" aria-live="polite" aria-label="Scenario">
+            <p class="lab__muted">{{ scenario.description }}</p>
+            <p class="lab__readout num">
+                <span v-for="row in readout" :key="row.id">{{ row.name }} {{ row.speed.toFixed(1) }} m/s · x {{ row.x.toFixed(1) }}</span>
+            </p>
+            <p v-for="(line, position) in lines" :key="line.id" :class="{ 'is-latest': position === 0 }">{{ line.text }}</p>
         </section>
 
         <nav class="lab__controls" aria-label="Playback">
-            <button type="button" :disabled="status !== 'ready'" @click="toggle">{{ state?.playing && !state?.finished ? 'Pause' : 'Play' }}</button>
-            <button type="button" :disabled="status !== 'ready'" @click="playback?.replay()">Replay</button>
-            <button type="button" :disabled="status !== 'ready'" @click="playback?.next()">Next highlight</button>
+            <button type="button" :disabled="status !== 'ready'" @click="playing = !playing">{{ playing ? 'Pause' : 'Play' }}</button>
+            <button type="button" :disabled="status !== 'ready'" @click="replay">Replay</button>
+            <button type="button" :disabled="status !== 'ready'" @click="index = (index + 1) % SCENARIOS.length">Next scenario</button>
             <span class="lab__group" role="radiogroup" aria-label="Playback speed">
-                <button v-for="speed in SPEEDS" :key="speed" type="button" role="radio" :aria-checked="state?.speed === speed" :disabled="status !== 'ready'" @click="playback?.setSpeed(speed)">{{ speed }}×</button>
+                <button v-for="option in SPEEDS" :key="option" type="button" role="radio" :aria-checked="speed === option" :disabled="status !== 'ready'" @click="speed = option">{{ option }}×</button>
             </span>
             <span class="lab__group" role="radiogroup" aria-label="Camera">
                 <button type="button" role="radio" :aria-checked="cameraMode === 'tactical'" @click="cameraMode = 'tactical'">Tactical</button>
@@ -160,8 +209,13 @@ const toggle = () => (state.value?.playing ? playback?.pause() : playback?.play(
     color: var(--c-text-muted);
 }
 
-.lab__title .num {
-    color: var(--c-text-faint);
+.lab__select {
+    min-height: 36px;
+    max-width: 100%;
+    border: 1px solid var(--c-line);
+    background: var(--c-canvas);
+    color: var(--c-text);
+    font: inherit;
 }
 
 .lab__stage {
@@ -221,7 +275,14 @@ const toggle = () => (state.value?.playing ? playback?.pause() : playback?.play(
 }
 
 .lab__muted {
-    color: var(--c-text-faint);
+    color: var(--c-text-muted);
+}
+
+.lab__readout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    color: var(--c-text);
 }
 
 .lab__controls {
@@ -278,7 +339,7 @@ const toggle = () => (state.value?.playing ? playback?.pause() : playback?.play(
     }
 
     .lab__title {
-        display: none;
+        grid-column: 1 / -1;
     }
 
     .lab__controls {

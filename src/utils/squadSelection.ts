@@ -74,7 +74,7 @@ export const pickScore = (player: Player, position: Formation['slots'][number]['
     return assessment.effective + AUTO_PICK.fitBonus[assessment.fit]
 }
 
-const solveAssignment = (scores: number[][]) => {
+export const solveAssignment = (scores: number[][]) => {
     const rows = scores.length
     const cols = scores[0]?.length ?? 0
     const size = Math.max(rows, cols)

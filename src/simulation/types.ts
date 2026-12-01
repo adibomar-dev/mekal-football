@@ -8,7 +8,9 @@ export interface SimPlayerInput {
     number: number
     position: Position
     slotPosition: Position
+    /** Formation slot in squad-builder coordinates: x 0–100 left → right, y 0–100 attacking end → own goal. */
     slotX: number
+    slotY: number
     attributes: Attributes
     fitMultiplier: number
     playstyles: string[]

@@ -1,47 +1,57 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { ImagePlus, Move, RotateCcw, Square, Upload, UserRound, WandSparkles, X, ZoomIn, ZoomOut } from 'lucide-vue-next'
+import PlayerCard from '@/components/cards/PlayerCard.vue'
 import { PHOTO_RULES } from '@/config/playerBuild'
+import type { Player } from '@/types/player'
 import { encodeFinal, optimizePhoto, PHOTO_CLIENT, readImage, removeBackground } from '@/utils/photoProcessing'
+import { clampPlacement, DEFAULT_PLACEMENT, placePortrait, PORTRAIT_OUTPUT, PORTRAIT_ZOOM_RANGE, type PortraitPlacement } from '@/utils/portraitFrame'
 
+const props = defineProps<{ player: Player }>()
 const emit = defineEmits<{ confirm: [photo: Blob | null] }>()
 
-const OUTPUT = { width: 960, height: 1200 }
 const ACCEPT = PHOTO_CLIENT.acceptedTypes.join(',')
 const RAW_LIMIT_MB = 25
-const NUDGE = 24
+const NUDGE = 0.04
 
 type Source = { blob: Blob; url: string; image: HTMLImageElement; transparent: boolean }
 type View = 'original' | 'cutout'
-type Snapshot = { original: Source; cutout: Source | null; view: View; zoom: number; offset: { x: number; y: number } }
+type Snapshot = { original: Source; cutout: Source | null; view: View; placement: PortraitPlacement }
 type Status = { kind: 'idle' } | { kind: 'reading' } | { kind: 'preparing'; almost: boolean } | { kind: 'downloading'; progress: number } | { kind: 'processing' } | { kind: 'saving' }
+type Notice = { tone: 'error' | 'warning' | 'success'; text: string } | null
 
 const open = ref(false)
 const input = ref<HTMLInputElement | null>(null)
-const frame = ref<HTMLElement | null>(null)
+const stage = ref<HTMLElement | null>(null)
 const dialog = ref<HTMLElement | null>(null)
 const original = shallowRef<Source | null>(null)
 const cutout = shallowRef<Source | null>(null)
 const view = ref<View>('original')
-const zoom = ref(1)
-const offset = ref({ x: 0, y: 0 })
+const placement = ref<PortraitPlacement>({ ...DEFAULT_PLACEMENT })
 const status = ref<Status>({ kind: 'idle' })
-const error = ref<string | null>(null)
-const warning = ref<string | null>(null)
+const notice = ref<Notice>(null)
 let committed: Snapshot | null = null
 let generation = 0
-let drag: { x: number; y: number; start: { x: number; y: number } } | null = null
+let drag: { x: number; y: number; start: PortraitPlacement; box: DOMRect } | null = null
 
 const active = computed(() => (view.value === 'cutout' && cutout.value ? cutout.value : original.value))
 const busy = computed(() => status.value.kind !== 'idle')
 const removing = computed(() => ['preparing', 'downloading', 'processing'].includes(status.value.kind))
+const zoomPercent = computed(() => Math.round(placement.value.zoom * 100))
+const moved = computed(() => placement.value.zoom !== 1 || placement.value.x !== 0 || placement.value.y !== 0)
+
+const dimensions = (source: Source) => ({ width: source.image.naturalWidth, height: source.image.naturalHeight })
+
+const frame = computed(() => (active.value ? placePortrait(dimensions(active.value), placement.value) : null))
+const previewPlayer = computed<Player>(() => ({ ...props.player, avatarUrl: active.value?.url ?? null }))
 
 const statusText = computed(() => {
     const current = status.value
-    if (current.kind === 'reading') return 'Getting your photo ready…'
-    if (current.kind === 'preparing') return current.almost ? 'Almost ready…' : 'Setting up background removal…'
-    if (current.kind === 'downloading') return `Downloading the background tool (first time only), ${current.progress}%`
+    if (current.kind === 'reading') return 'Loading your photo…'
+    if (current.kind === 'preparing') return current.almost ? 'Almost there…' : 'Getting ready…'
+    if (current.kind === 'downloading') return `Getting ready… ${current.progress}%`
     if (current.kind === 'processing') return 'Removing the background…'
-    if (current.kind === 'saving') return 'Saving your photo…'
+    if (current.kind === 'saving') return 'Saving…'
     return null
 })
 
@@ -53,37 +63,12 @@ const release = (source: Source | null) => {
     if (source && !isKept(source)) URL.revokeObjectURL(source.url)
 }
 
-const cover = () => {
-    const image = active.value?.image
-    if (!image) return { width: 0, height: 0 }
-    const scale = Math.max(OUTPUT.width / image.naturalWidth, OUTPUT.height / image.naturalHeight) * zoom.value
-    return { width: image.naturalWidth * scale, height: image.naturalHeight * scale }
+const setPlacement = (next: PortraitPlacement) => {
+    placement.value = active.value ? clampPlacement(dimensions(active.value), next) : { ...DEFAULT_PLACEMENT }
 }
-
-const clampOffset = () => {
-    const { width, height } = cover()
-    const maxX = Math.max(0, (width - OUTPUT.width) / 2)
-    const maxY = Math.max(0, (height - OUTPUT.height) / 2)
-    offset.value = { x: Math.min(maxX, Math.max(-maxX, offset.value.x)), y: Math.min(maxY, Math.max(-maxY, offset.value.y)) }
-}
-
-const imageStyle = computed(() => {
-    const { width, height } = cover()
-    return {
-        width: `${(width / OUTPUT.width) * 100}%`,
-        height: `${(height / OUTPUT.height) * 100}%`,
-        transform: `translate(calc(-50% + ${(offset.value.x / OUTPUT.width) * 100}cqw), calc(-50% + ${(offset.value.y / OUTPUT.height) * 100}cqh))`
-    }
-})
 
 const resetFrame = () => {
-    zoom.value = 1
-    offset.value = { x: 0, y: 0 }
-}
-
-const clearMessages = () => {
-    error.value = null
-    warning.value = null
+    placement.value = { ...DEFAULT_PLACEMENT }
 }
 
 const show = async () => {
@@ -95,9 +80,9 @@ const show = async () => {
 const choose = () => input.value?.click()
 
 const load = async (file: File) => {
-    clearMessages()
-    if (!(PHOTO_CLIENT.acceptedTypes as readonly string[]).includes(file.type)) return void (error.value = 'Use a JPEG, PNG or WebP photo.')
-    if (file.size > RAW_LIMIT_MB * 1024 * 1024) return void (error.value = `That photo is over ${RAW_LIMIT_MB} MB. Try a smaller one.`)
+    notice.value = null
+    if (!(PHOTO_CLIENT.acceptedTypes as readonly string[]).includes(file.type)) return void (notice.value = { tone: 'error', text: 'Use a JPEG, PNG or WebP photo.' })
+    if (file.size > RAW_LIMIT_MB * 1024 * 1024) return void (notice.value = { tone: 'error', text: `That photo is over ${RAW_LIMIT_MB} MB. Try a smaller one.` })
     const ticket = ++generation
     status.value = { kind: 'reading' }
     try {
@@ -105,7 +90,7 @@ const load = async (file: File) => {
         if (ticket !== generation) return release(source)
         if (source.image.naturalWidth < PHOTO_RULES.minWidth || source.image.naturalHeight < PHOTO_RULES.minHeight) {
             release(source)
-            error.value = 'That photo is too small. Use one at least 300 × 300 pixels.'
+            notice.value = { tone: 'error', text: 'That photo is too small. Use one at least 300 × 300 pixels.' }
             return
         }
         release(original.value)
@@ -115,7 +100,7 @@ const load = async (file: File) => {
         view.value = 'original'
         resetFrame()
     } catch {
-        if (ticket === generation) error.value = 'That photo could not be opened. Try a different one.'
+        if (ticket === generation) notice.value = { tone: 'error', text: 'That photo could not be opened. Try a different one.' }
     } finally {
         if (ticket === generation) status.value = { kind: 'idle' }
     }
@@ -153,7 +138,7 @@ const coverage = (image: HTMLImageElement) => {
 const startRemoval = async () => {
     const source = original.value
     if (!source || busy.value) return
-    clearMessages()
+    notice.value = null
     const ticket = ++generation
     status.value = { kind: 'preparing', almost: false }
     try {
@@ -172,16 +157,21 @@ const startRemoval = async () => {
         const share = coverage(result.image)
         if (share < 0.04) {
             URL.revokeObjectURL(result.url)
-            warning.value = "We couldn't find a person in this photo. Try one where you're clearly visible, or keep the original."
+            notice.value = { tone: 'warning', text: "Couldn't spot you in this one, so we kept your original." }
             return
         }
         release(cutout.value)
         cutout.value = result
+        if (share > 0.96) {
+            // Barely anything was removed: keep showing the original, but let the player compare.
+            notice.value = { tone: 'warning', text: "The background didn't come off cleanly, so we kept your original." }
+            return
+        }
         view.value = 'cutout'
-        clampOffset()
-        if (share > 0.96) warning.value = "The background couldn't be separated cleanly. Check the preview, or go back to the original."
+        setPlacement(placement.value)
+        notice.value = { tone: 'success', text: 'Background removed.' }
     } catch (cause) {
-        if (ticket === generation) error.value = cause instanceof Error ? cause.message : 'Background removal failed. You can still use the original photo.'
+        if (ticket === generation && cause) notice.value = { tone: 'error', text: "Background removal didn't work this time. We kept your original." }
     } finally {
         if (ticket === generation) status.value = { kind: 'idle' }
     }
@@ -190,26 +180,28 @@ const startRemoval = async () => {
 const stopRemoval = () => {
     generation += 1
     status.value = { kind: 'idle' }
-    restoreOriginal()
+    showVersion('original')
 }
 
-const restoreOriginal = () => {
-    view.value = 'original'
-    warning.value = null
-    clampOffset()
+const showVersion = (next: View) => {
+    if (next === 'cutout' && !cutout.value) return
+    view.value = next
+    setPlacement(placement.value)
 }
 
 const render = async () => {
     const source = active.value
     if (!source) return null
     const canvas = document.createElement('canvas')
-    canvas.width = OUTPUT.width
-    canvas.height = OUTPUT.height
+    canvas.width = PORTRAIT_OUTPUT.width
+    canvas.height = PORTRAIT_OUTPUT.height
     const context = canvas.getContext('2d')
     if (!context) return null
-    const { width, height } = cover()
-    context.drawImage(source.image, (OUTPUT.width - width) / 2 + offset.value.x, (OUTPUT.height - height) / 2 + offset.value.y, width, height)
-    return encodeFinal(canvas, source.transparent)
+    const rect = placePortrait(dimensions(source), placement.value)
+    context.drawImage(source.image, rect.x * canvas.width, rect.y * canvas.height, rect.width * canvas.width, rect.height * canvas.height)
+    // Areas the photo does not reach stay transparent, so keep a format that supports it.
+    const covers = rect.x <= 0 && rect.y <= 0 && rect.x + rect.width >= 1 && rect.y + rect.height >= 1
+    return encodeFinal(canvas, source.transparent || !covers)
 }
 
 const close = () => {
@@ -222,9 +214,9 @@ const confirm = async () => {
     status.value = { kind: 'saving' }
     const blob = await render()
     status.value = { kind: 'idle' }
-    if (!blob) return void (error.value = 'That photo is still too large after compression. Try a different one.')
+    if (!blob) return void (notice.value = { tone: 'error', text: 'That photo is still too large after compression. Try a different one.' })
     const previous = committed
-    committed = { original: original.value, cutout: cutout.value, view: view.value, zoom: zoom.value, offset: { ...offset.value } }
+    committed = { original: original.value, cutout: cutout.value, view: view.value, placement: { ...placement.value } }
     if (previous) {
         if (previous.original !== committed.original && previous.original !== committed.cutout) URL.revokeObjectURL(previous.original.url)
         if (previous.cutout && previous.cutout !== committed.cutout && previous.cutout !== committed.original) URL.revokeObjectURL(previous.cutout.url)
@@ -236,21 +228,20 @@ const confirm = async () => {
 const cancel = () => {
     generation += 1
     status.value = { kind: 'idle' }
-    clearMessages()
+    notice.value = null
     release(original.value)
     release(cutout.value)
     original.value = committed?.original ?? null
     cutout.value = committed?.cutout ?? null
     view.value = committed?.view ?? 'original'
-    zoom.value = committed?.zoom ?? 1
-    offset.value = { ...(committed?.offset ?? { x: 0, y: 0 }) }
+    placement.value = { ...(committed?.placement ?? DEFAULT_PLACEMENT) }
     close()
 }
 
 const useDefault = () => {
     generation += 1
     status.value = { kind: 'idle' }
-    clearMessages()
+    notice.value = null
     const previous = committed
     committed = null
     release(original.value)
@@ -266,31 +257,28 @@ const useDefault = () => {
     close()
 }
 
-const scaleFactor = () => (frame.value ? OUTPUT.width / frame.value.clientWidth : 1)
+// The card window is exactly the portrait box, so drag distance maps to window fractions.
+const portraitBox = () => stage.value?.querySelector('.card__portrait')?.getBoundingClientRect() ?? null
 
 const onPointerDown = (event: PointerEvent) => {
-    if (!active.value || busy.value) return
+    const box = portraitBox()
+    if (!active.value || busy.value || !box) return
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    drag = { x: event.clientX, y: event.clientY, start: { ...offset.value } }
+    drag = { x: event.clientX, y: event.clientY, start: { ...placement.value }, box }
 }
 
 const onPointerMove = (event: PointerEvent) => {
     if (!drag) return
-    const factor = scaleFactor()
-    offset.value = { x: drag.start.x + (event.clientX - drag.x) * factor, y: drag.start.y + (event.clientY - drag.y) * factor }
-    clampOffset()
+    setPlacement({ zoom: drag.start.zoom, x: drag.start.x + (event.clientX - drag.x) / drag.box.width, y: drag.start.y + (event.clientY - drag.y) / drag.box.height })
 }
 
 const onPointerUp = () => {
     drag = null
 }
 
-const nudge = (dx: number, dy: number) => {
-    offset.value = { x: offset.value.x + dx, y: offset.value.y + dy }
-    clampOffset()
-}
+const nudge = (dx: number, dy: number) => setPlacement({ ...placement.value, x: placement.value.x + dx, y: placement.value.y + dy })
 
-watch(zoom, clampOffset)
+const onZoom = (event: Event) => setPlacement({ ...placement.value, zoom: Number((event.target as HTMLInputElement).value) })
 
 watch(open, (value) => document.documentElement.classList.toggle('is-photo-editing', value))
 
@@ -310,66 +298,73 @@ defineExpose({ openWith, edit, choose })
         <div v-if="open" class="editor" @click.self="cancel">
             <div ref="dialog" class="editor__panel" role="dialog" aria-modal="true" aria-labelledby="editor-title" tabindex="-1" @keydown.esc="cancel">
                 <header class="editor__head">
-                    <h2 id="editor-title">Edit photo</h2>
+                    <h2 id="editor-title">Your portrait</h2>
                     <button class="editor__close" type="button" aria-label="Cancel and close" @click="cancel">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                        <X :size="20" aria-hidden="true" />
                     </button>
                 </header>
 
                 <div class="editor__body">
                     <div
-                        ref="frame"
-                        class="editor__frame"
-                        :class="{ 'is-empty': !active, 'is-transparent': active?.transparent, 'is-busy': busy }"
+                        ref="stage"
+                        class="editor__stage"
+                        :class="{ 'is-draggable': active && !busy, 'is-busy': busy }"
                         :tabindex="active ? 0 : -1"
-                        :aria-label="active ? 'Photo position. Drag, or use the arrow keys, to reposition.' : undefined"
+                        :aria-label="active ? 'Portrait position. Drag, or use the arrow keys, to reposition.' : undefined"
                         @pointerdown="onPointerDown"
                         @pointermove="onPointerMove"
                         @pointerup="onPointerUp"
                         @pointercancel="onPointerUp"
-                        @keydown.left.prevent="nudge(NUDGE, 0)"
-                        @keydown.right.prevent="nudge(-NUDGE, 0)"
-                        @keydown.up.prevent="nudge(0, NUDGE)"
-                        @keydown.down.prevent="nudge(0, -NUDGE)"
+                        @keydown.left.prevent="nudge(-NUDGE, 0)"
+                        @keydown.right.prevent="nudge(NUDGE, 0)"
+                        @keydown.up.prevent="nudge(0, -NUDGE)"
+                        @keydown.down.prevent="nudge(0, NUDGE)"
                     >
-                        <img v-if="active" class="editor__image" :src="active.url" :alt="view === 'cutout' ? 'Photo with background removed' : 'Your photo'" draggable="false" :style="imageStyle" />
-                        <button v-else class="editor__empty" type="button" :disabled="busy" @click="choose">Choose a photo</button>
+                        <PlayerCard :player="previewPlayer" :portrait-frame="frame" variant="full" :holo="false" />
                         <span v-if="busy" class="editor__spinner" aria-hidden="true" />
+                        <p v-if="active && !busy" class="editor__drag-hint" aria-hidden="true"><Move :size="14" />Drag to adjust</p>
                     </div>
 
                     <div class="editor__side">
-                        <div v-if="cutout" class="editor__views" role="radiogroup" aria-label="Photo version">
-                            <button type="button" role="radio" :aria-checked="view === 'original'" :disabled="busy" @click="restoreOriginal">Original</button>
-                            <button type="button" role="radio" :aria-checked="view === 'cutout'" :disabled="busy" @click="view = 'cutout'">Background removed</button>
+                        <button v-if="!original" class="editor__upload" type="button" :disabled="busy" @click="choose">
+                            <ImagePlus :size="22" aria-hidden="true" />
+                            Choose a photo
+                        </button>
+
+                        <div v-if="cutout" class="editor__versions" role="radiogroup" aria-label="Photo version">
+                            <button type="button" role="radio" :aria-checked="view === 'original'" :disabled="busy" @click="showVersion('original')">Original</button>
+                            <button type="button" role="radio" :aria-checked="view === 'cutout'" :disabled="busy" @click="showVersion('cutout')">No background</button>
                         </div>
 
-                        <label v-if="active" class="editor__zoom">
-                            <span>Zoom</span>
-                            <input v-model.number="zoom" type="range" min="1" max="3" step="0.01" :disabled="busy" />
-                            <button class="editor__link" type="button" :disabled="busy || (zoom === 1 && !offset.x && !offset.y)" @click="resetFrame">Reset</button>
-                        </label>
+                        <div v-if="active" class="editor__zoom">
+                            <label for="portrait-zoom">Zoom <span class="num">{{ zoomPercent }}%</span></label>
+                            <div class="editor__zoom-row">
+                                <ZoomOut :size="18" aria-hidden="true" />
+                                <input id="portrait-zoom" type="range" :min="PORTRAIT_ZOOM_RANGE.min" :max="PORTRAIT_ZOOM_RANGE.max" step="0.01" :value="placement.zoom" :disabled="busy" @input="onZoom" />
+                                <ZoomIn :size="18" aria-hidden="true" />
+                            </div>
+                        </div>
 
-                        <p v-if="statusText" class="editor__status" role="status" aria-live="polite">
-                            {{ statusText }}
+                        <p v-if="statusText" class="editor__notice is-status" role="status" aria-live="polite">
+                            <span class="editor__notice-spin" aria-hidden="true" />
+                            <span>{{ statusText }}</span>
                             <span v-if="status.kind === 'downloading'" class="editor__bar" aria-hidden="true"><span :style="{ transform: `scaleX(${status.progress / 100})` }" /></span>
                         </p>
-                        <p v-else-if="error" class="editor__error" role="alert">{{ error }}</p>
-                        <p v-else-if="warning" class="editor__warning" role="status">{{ warning }}</p>
-                        <p v-else class="editor__tip">{{ active ? 'Drag to position yourself in the frame. Waist up looks best.' : 'Waist up, facing the camera, good light.' }}</p>
+                        <p v-else-if="notice" class="editor__notice" :class="`is-${notice.tone}`" :role="notice.tone === 'error' ? 'alert' : 'status'">{{ notice.text }}</p>
 
                         <div class="editor__tools">
-                            <button v-if="original && !cutout" class="editor__tool" type="button" :disabled="busy" @click="startRemoval">Remove background</button>
-                            <button v-if="removing" class="editor__tool" type="button" @click="stopRemoval">Stop</button>
-                            <button class="editor__tool" type="button" :disabled="busy" @click="choose">{{ original ? 'Replace photo' : 'Choose photo' }}</button>
-                            <button class="editor__tool" type="button" :disabled="busy" @click="useDefault">Use default portrait</button>
+                            <button v-if="original" class="editor__tool" type="button" :disabled="busy || !moved" @click="resetFrame"><RotateCcw :size="18" aria-hidden="true" />Reset position</button>
+                            <button v-if="original && !cutout && !removing" class="editor__tool" type="button" :disabled="busy" @click="startRemoval"><WandSparkles :size="18" aria-hidden="true" />Remove background</button>
+                            <button v-if="removing" class="editor__tool" type="button" @click="stopRemoval"><Square :size="18" aria-hidden="true" />Stop</button>
+                            <button v-if="original" class="editor__tool" type="button" :disabled="busy" @click="choose"><Upload :size="18" aria-hidden="true" />Replace photo</button>
+                            <button class="editor__tool" type="button" :disabled="busy" @click="useDefault"><UserRound :size="18" aria-hidden="true" />Use Mekal portrait</button>
                         </div>
-                        <p v-if="original && !cutout && !removing" class="editor__note">Background removal runs on your device. Your photo is only uploaded when you submit.</p>
                     </div>
                 </div>
 
                 <footer class="editor__foot">
                     <button class="btn btn--ghost btn--sm" type="button" @click="cancel">Cancel</button>
-                    <button class="btn btn--primary btn--sm" type="button" :disabled="!original || busy" @click="confirm">Use this photo</button>
+                    <button class="btn btn--primary btn--sm" type="button" :disabled="!original || busy" @click="confirm">Save portrait</button>
                 </footer>
             </div>
         </div>
@@ -390,10 +385,10 @@ defineExpose({ openWith, edit, choose })
 .editor__panel {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
-    width: min(760px, 100%);
+    width: min(800px, 100%);
     max-height: calc(100svh - 32px);
     border: 1px solid var(--c-line);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     background: var(--c-surface);
     outline: none;
 }
@@ -411,23 +406,24 @@ defineExpose({ openWith, edit, choose })
     border-bottom: 1px solid var(--c-line);
 }
 
+.editor__head h2 {
+    font-size: 1rem;
+    font-weight: 750;
+}
+
 .editor__foot {
     justify-content: flex-end;
     border-top: 1px solid var(--c-line);
 }
 
-.editor__head h2 {
-    font-size: 1rem;
-    font-weight: 700;
-}
-
 .editor__close {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
+    flex: none;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: none;
     color: var(--c-text-muted);
     cursor: pointer;
@@ -437,79 +433,60 @@ defineExpose({ openWith, edit, choose })
     color: var(--c-text);
 }
 
-.editor__close svg {
-    width: 18px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-}
-
 .editor__body {
     display: grid;
-    grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-5);
-    padding: var(--space-4);
+    padding: var(--space-5);
     overflow-y: auto;
 }
 
-.editor__frame {
+.editor__stage {
     position: relative;
-    aspect-ratio: 4 / 5;
-    overflow: hidden;
-    border-radius: 8px;
-    background: var(--c-canvas);
-    container-type: size;
-    cursor: grab;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: var(--space-2);
+    border-radius: var(--radius-md);
     touch-action: none;
 }
 
-.editor__frame.is-transparent {
-    background: repeating-conic-gradient(#1a1f27 0 25%, #12161d 0 50%) 0 0 / 16px 16px;
+.editor__stage :deep(.card) {
+    --w: 260px;
 }
 
-.editor__frame.is-empty {
-    cursor: default;
+.editor__stage.is-draggable {
+    cursor: grab;
 }
 
-.editor__frame:focus-visible {
+.editor__stage.is-draggable:active {
+    cursor: grabbing;
+}
+
+.editor__stage.is-busy :deep(.card__portrait) {
+    opacity: 0.5;
+}
+
+.editor__stage:focus-visible {
     outline: 2px solid var(--c-accent);
-    outline-offset: 2px;
+    outline-offset: 4px;
 }
 
-.editor__frame.is-busy .editor__image {
-    opacity: 0.45;
-}
-
-.editor__image {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    max-width: none;
-    user-select: none;
-    pointer-events: none;
-}
-
-.editor__empty {
-    position: absolute;
-    inset: 0;
-    border: 1px dashed var(--c-line-strong);
-    border-radius: 8px;
-    background: none;
+.editor__drag-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
     color: var(--c-text-muted);
-    font: inherit;
-    font-size: var(--fs-small);
-    font-weight: 650;
-    cursor: pointer;
 }
 
 .editor__spinner {
     position: absolute;
-    top: 50%;
+    top: 38%;
     left: 50%;
-    width: 28px;
-    height: 28px;
-    margin: -14px 0 0 -14px;
+    width: 30px;
+    height: 30px;
+    margin: -15px 0 0 -15px;
     border: 2px solid rgb(248 250 252 / 0.2);
     border-top-color: var(--c-accent);
     border-radius: 50%;
@@ -525,22 +502,39 @@ defineExpose({ openWith, edit, choose })
 .editor__side {
     display: grid;
     align-content: start;
-    gap: var(--space-3);
+    gap: var(--space-4);
     min-width: 0;
 }
 
-.editor__views {
+.editor__upload {
     display: flex;
-    gap: var(--space-4);
-    border-bottom: 1px solid var(--c-line);
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    min-height: 56px;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+    font: inherit;
+    font-weight: 750;
+    cursor: pointer;
 }
 
-.editor__views button {
-    min-height: 36px;
-    margin-bottom: -1px;
-    padding: 0;
+.editor__versions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--radius-md);
+    background: var(--c-surface-sunken);
+}
+
+.editor__versions button {
+    min-height: 38px;
     border: 0;
-    border-bottom: 2px solid transparent;
+    border-radius: 4px;
     background: none;
     color: var(--c-text-muted);
     font: inherit;
@@ -549,49 +543,79 @@ defineExpose({ openWith, edit, choose })
     cursor: pointer;
 }
 
-.editor__views button[aria-checked='true'] {
-    border-bottom-color: var(--c-accent);
+.editor__versions button[aria-checked='true'] {
+    background: var(--c-surface-raised);
     color: var(--c-text);
 }
 
 .editor__zoom {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
+}
+
+.editor__zoom label {
+    display: flex;
+    justify-content: space-between;
     font-size: var(--fs-small);
+    font-weight: 650;
+    color: var(--c-text-muted);
+}
+
+.editor__zoom label .num {
+    color: var(--c-text);
+}
+
+.editor__zoom-row {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) 18px;
+    align-items: center;
+    gap: var(--space-2);
     color: var(--c-text-muted);
 }
 
 .editor__zoom input {
+    width: 100%;
+    min-height: 32px;
     accent-color: var(--c-accent);
 }
 
-.editor__status,
-.editor__tip,
-.editor__note,
-.editor__error,
-.editor__warning {
+.editor__notice {
     display: grid;
-    gap: var(--space-2);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
     font-size: var(--fs-small);
-    color: var(--c-text-muted);
+    font-weight: 600;
+    color: var(--c-text);
 }
 
-.editor__note {
-    font-size: 0.75rem;
-    color: var(--c-text-faint);
+.editor__notice:not(.is-status) {
+    display: block;
 }
 
-.editor__error {
-    color: var(--c-danger);
+.editor__notice.is-success {
+    color: var(--fit-good);
 }
 
-.editor__warning {
+.editor__notice.is-warning {
     color: var(--c-accent);
 }
 
+.editor__notice.is-error {
+    color: var(--c-danger);
+}
+
+.editor__notice-spin {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgb(248 250 252 / 0.2);
+    border-top-color: var(--c-accent);
+    border-radius: 50%;
+    animation: editor-spin 0.8s linear infinite;
+}
+
 .editor__bar {
+    grid-column: 1 / -1;
     display: block;
     height: 3px;
     overflow: hidden;
@@ -607,38 +631,52 @@ defineExpose({ openWith, edit, choose })
 }
 
 .editor__tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
+    display: grid;
 }
 
-.editor__tool,
-.editor__link {
-    min-height: 36px;
-    padding: 0;
+.editor__tool {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+    padding: 0 var(--space-2);
     border: 0;
+    border-radius: var(--radius-sm);
     background: none;
     color: var(--c-text);
     font: inherit;
     font-size: var(--fs-small);
     font-weight: 650;
+    text-align: left;
     cursor: pointer;
 }
 
-.editor__tool:hover:not(:disabled),
-.editor__link:hover:not(:disabled) {
+.editor__tool svg {
+    flex: none;
+    color: var(--c-text-muted);
+}
+
+.editor__tool:hover:not(:disabled) {
+    background: var(--c-surface-raised);
+}
+
+.editor__tool:hover:not(:disabled) svg {
     color: var(--c-accent);
 }
 
-.editor__tool:disabled,
-.editor__link:disabled {
+.editor__tool:disabled {
     color: var(--c-text-faint);
     cursor: default;
 }
 
+.editor__tool:disabled svg {
+    color: var(--c-text-faint);
+}
+
 .editor__tool:focus-visible,
-.editor__link:focus-visible,
-.editor__views button:focus-visible {
+.editor__upload:focus-visible,
+.editor__close:focus-visible,
+.editor__versions button:focus-visible {
     outline: 2px solid var(--c-accent);
     outline-offset: 2px;
 }
@@ -661,16 +699,22 @@ defineExpose({ openWith, edit, choose })
 
     .editor__body {
         grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-4);
+        padding: var(--space-4);
     }
 
-    .editor__frame {
-        width: min(100%, 240px);
-        justify-self: center;
+    .editor__stage :deep(.card) {
+        --w: min(200px, 56vw);
+    }
+
+    .editor__tools {
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .editor__spinner {
+    .editor__spinner,
+    .editor__notice-spin {
         animation-duration: 2s;
     }
 }

@@ -1,10 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { describe, test } from 'node:test'
-import { FORMATIONS, findFormation } from '@/data/formations'
-import { buildEngineTeam, toEngineAttributes } from '@/simulation/adapters/engineAdapter'
+import { findFormation } from '@/data/formations'
 import { buildMekalSide, profileAttributes } from '@/simulation/adapters/squadAdapter'
-import { engineFormation, seededRandom, SIM_CONFIG } from '@/simulation/config'
-import { MekalEngine } from '@/simulation/engines/mekalEngine'
+import { SIM_CONFIG } from '@/simulation/config'
 import { findOpponent, OPPONENTS, opponentSide } from '@/simulation/opponents/index'
 import { LiveMatch } from '@/simulation/live/liveMatch'
 import { computeStats } from '@/simulation/live/stats'
@@ -15,15 +13,6 @@ import { evaluateLineup } from '@/utils/squadAnalysis'
 import { makePlayer } from './fixtures.ts'
 
 describe('simulation adapters', () => {
-    test('every formation maps to an engine shape of ten outfield players', () => {
-        FORMATIONS.forEach((formation) => {
-            const shape = engineFormation(formation)
-            assert.equal(shape.split('-').reduce((sum, value) => sum + Number(value), 0), 10, formation.id)
-        })
-        assert.equal(engineFormation(findFormation('4-3-3-holding')), '4-1-2-3')
-        assert.equal(engineFormation(findFormation('4-2-3-1')), '4-2-3-1')
-    })
-
     test('generated profiles hit the requested overall', () => {
         OPPONENTS.forEach((opponent) => {
             opponent.players.forEach((player) => assert.ok(Math.abs(computeOverall(player.position, player.attributes) - player.overall) <= 1, `${opponent.id} ${player.name}`))
@@ -32,14 +21,10 @@ describe('simulation adapters', () => {
         assert.equal(computeOverall('GK', profileAttributes('GK', 60)), 60)
     })
 
-    test('position fit lowers engine attributes and goalkeepers use their own stats', () => {
-        const attributes = { pac: 80, sho: 80, pas: 80, dri: 80, def: 80, phy: 80 }
-        const natural = toEngineAttributes({ attributes, position: 'ST', fitMultiplier: 1 })
-        const out = toEngineAttributes({ attributes, position: 'ST', fitMultiplier: 0.7 })
-        assert.ok(out.finishing < natural.finishing)
-        const keeper = toEngineAttributes({ attributes: { pac: 90, sho: 50, pas: 50, dri: 90, def: 50, phy: 50 }, position: 'GK', fitMultiplier: 1 })
-        assert.ok(keeper.reflexes > keeper.handling)
-        assert.ok(keeper.finishing <= 3)
+    test('sides carry formation ids and full slot coordinates', () => {
+        const side = opponentSide(findOpponent('world'))
+        assert.equal(side.formation, '4-2-3-1')
+        side.starters.forEach((starter) => assert.ok(starter.slotY >= 0 && starter.slotY <= 100))
     })
 
     test('empty slots become labelled guests', () => {
@@ -55,49 +40,6 @@ describe('simulation adapters', () => {
             assert.match(guest.name, /^Guest /)
             assert.equal(computeOverall(guest.position, guest.attributes), SIM_CONFIG.guestOverall)
         })
-    })
-})
-
-describe('playstyle hooks', () => {
-    const setup = () => {
-        const home = opponentSide(findOpponent('malaysian-league'))
-        const away = opponentSide(findOpponent('malaysian-league'))
-        const styles = new Set<string>()
-        const engine = new MekalEngine(buildEngineTeam(home, true).team, buildEngineTeam(away, false).team, { random: seededRandom(1) }, () => [...styles], () => 'player')
-        engine.start()
-        return { engine, styles }
-    }
-
-    test('finishing playstyles raise shot quality only in their situation', () => {
-        const { engine, styles } = setup()
-        const striker = engine.state.players.find((player) => player.side === 'home' && player.role.toString().includes('ST')) ?? engine.state.players[10]!
-        const base = engine.shotQuality(striker, 10, 'central_combination')
-        styles.add('clinical-finisher')
-        assert.ok(engine.shotQuality(striker, 10, 'central_combination') > base)
-        assert.equal(engine.shotQuality(striker, 30, 'long_shot'), (styles.clear(), engine.shotQuality(striker, 30, 'long_shot')))
-        assert.ok(engine.activations.some((activation) => activation.playstyle === 'clinical-finisher' && activation.hook === 'shot'))
-    })
-
-    test('interception playstyles raise the interception chance', () => {
-        const { engine, styles } = setup()
-        const defender = engine.state.players[2]!
-        const action = { type: 'pass' as const, from: engine.state.players[13]!, teamSide: 'away' as const, quality: 0.8 }
-        const base = engine.interceptionChance(defender, action)
-        styles.add('interceptor')
-        assert.ok(engine.interceptionChance(defender, action) > base)
-    })
-
-    test('engine playstyle slows stamina loss', () => {
-        const { engine, styles } = setup()
-        const runner = engine.state.players[6]!
-        runner.currentIntent = { ...runner.currentIntent, type: 'press' }
-        runner.stamina = 90
-        engine.updateStamina(runner)
-        const normalLoss = 90 - runner.stamina
-        styles.add('engine')
-        runner.stamina = 90
-        engine.updateStamina(runner)
-        assert.ok(90 - runner.stamina < normalLoss)
     })
 })
 
@@ -144,7 +86,7 @@ describe('live match', () => {
         match.advance(200)
         assert.equal(match.command({ kind: 'substitute', side: 'home', outId: out.id, inId: incoming.id }).ok, true)
         assert.equal(match.command({ kind: 'substitute', side: 'home', outId: out.id, inId: incoming.id }).ok, false)
-        let events = []
+        const events = []
         while (!match.isFinished) {
             events.push(...match.advance(match.time + 120).events)
             if (match.isAtHalfTime) match.resumeSecondHalf()

@@ -2,7 +2,7 @@ import type { Formation } from '../../data/formations.js'
 import type { Attribute, Attributes, Player, Position } from '../../types/player.js'
 import { computeOverall } from '../../utils/playerRating.js'
 import type { LineupEntry } from '../../utils/squadAnalysis.js'
-import { engineFormation, SIM_CONFIG } from '../config.js'
+import { SIM_CONFIG } from '../config.js'
 import type { SimPlayerInput, SimSideInput } from '../types.js'
 
 const ATTRIBUTE_SHAPE: Record<Position, Attributes> = {
@@ -38,13 +38,14 @@ export const profileAttributes = (position: Position, target: number, tilt: Part
     return best.attributes
 }
 
-export const guestPlayer = (slotId: string, position: Position, slotX: number, number: number): SimPlayerInput => ({
+export const guestPlayer = (slotId: string, position: Position, slotX: number, slotY: number, number: number): SimPlayerInput => ({
     id: `guest-${slotId}`,
     name: `Guest ${position}`,
     number,
     position,
     slotPosition: position,
     slotX,
+    slotY,
     attributes: profileAttributes(position, SIM_CONFIG.guestOverall),
     fitMultiplier: 1,
     playstyles: [],
@@ -52,13 +53,14 @@ export const guestPlayer = (slotId: string, position: Position, slotX: number, n
     guest: true
 })
 
-const fromPlayer = (player: Player, slotPosition: Position, slotX: number, fitMultiplier: number): SimPlayerInput => ({
+const fromPlayer = (player: Player, slotPosition: Position, slotX: number, slotY: number, fitMultiplier: number): SimPlayerInput => ({
     id: player.id,
     name: player.name,
     number: player.shirtNumber ?? 0,
     position: player.position,
     slotPosition,
     slotX,
+    slotY,
     attributes: { ...player.attributes },
     fitMultiplier,
     playstyles: [...player.traits],
@@ -78,12 +80,12 @@ export const buildMekalSide = ({ formation, entries, bench, captainId }: { forma
     }
     return {
         name: 'Mekal FC',
-        formation: engineFormation(formation),
+        formation: formation.id,
         style: 'balanced',
         starters: entries.map(({ slot, player, assessment }) =>
-            player ? fromPlayer(player, slot.position, slot.x, assessment?.multiplier ?? 1) : guestPlayer(slot.id, slot.position, slot.x, nextNumber())
+            player ? fromPlayer(player, slot.position, slot.x, slot.y, assessment?.multiplier ?? 1) : guestPlayer(slot.id, slot.position, slot.x, slot.y, nextNumber())
         ),
-        bench: bench.map((player) => fromPlayer(player, player.position, 50, 1)),
+        bench: bench.map((player) => fromPlayer(player, player.position, 50, 50, 1)),
         captainId
     }
 }

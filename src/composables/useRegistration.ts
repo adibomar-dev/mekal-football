@@ -1,11 +1,12 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { CURRENT_BUILD_VERSION, getBuildConfig } from '@/config/playerBuild'
+import { CURRENT_BUILD_VERSION, getBuildConfig, NAME_LIMITS } from '@/config/playerBuild'
 import { MALAYSIAN_STATES } from '@/constants/malaysian-states'
 import { ATTRIBUTES, POSITIONS, type Attribute, type Attributes, type Player, type Position, type PreferredFoot } from '@/types/player'
 import { computeOverall, positionGroup, suggestedRarity } from '@/utils/playerRating'
 import { buildSpend, changeCost, getPlaystyle, isEligible, isValidAttribute, maxAffordableValue, missingRequirements, playerTypeFor, playstyleBlock, playstylesBrokenBy, startingAttributes } from '@/utils/playerBuild'
 
-export type InvitationStatus = 'loading' | 'valid' | 'invalid' | 'expired' | 'revoked' | 'used' | 'error'
+export type InvitationStatus = 'loading' | 'valid' | 'invalid' | 'expired' | 'revoked' | 'used' | 'closed' | 'full' | 'error'
+export type InvitationKind = 'individual' | 'batch'
 export type RegistrationStep = 1 | 2 | 3 | 4
 
 interface Draft {
@@ -20,10 +21,23 @@ interface Draft {
     shirtNumber: number | null
     attributes: Attributes
     playstyles: string[]
+    /** Idempotency key for this player's submission; kept with the draft so retries reuse it. */
+    submissionKey: string
 }
 
 const DRAFT_PREFIX = 'mekal-register:'
 const config = getBuildConfig(CURRENT_BUILD_VERSION)
+
+const newSubmissionKey = () => {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+    const bytes = crypto.getRandomValues(new Uint8Array(16))
+    bytes[6] = (bytes[6]! & 0x0f) | 0x40
+    bytes[8] = (bytes[8]! & 0x3f) | 0x80
+    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+const isSubmissionKey = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 
 const emptyDraft = (): Draft => ({
     version: CURRENT_BUILD_VERSION,
@@ -36,7 +50,8 @@ const emptyDraft = (): Draft => ({
     preferredFoot: null,
     shirtNumber: null,
     attributes: startingAttributes(config),
-    playstyles: []
+    playstyles: [],
+    submissionKey: newSubmissionKey()
 })
 
 const hashToken = async (token: string) => {
@@ -50,8 +65,8 @@ const sanitizeDraft = (raw: unknown): Draft | null => {
     if (typeof raw !== 'object' || raw === null) return null
     const saved = raw as Partial<Draft>
     const draft = emptyDraft()
-    draft.fullName = typeof saved.fullName === 'string' ? saved.fullName.slice(0, 80) : ''
-    draft.displayName = typeof saved.displayName === 'string' ? saved.displayName.slice(0, 20) : ''
+    draft.fullName = typeof saved.fullName === 'string' ? saved.fullName.slice(0, NAME_LIMITS.fullName) : ''
+    draft.displayName = typeof saved.displayName === 'string' ? saved.displayName.slice(0, NAME_LIMITS.displayName) : ''
     draft.stateOfOrigin = MALAYSIAN_STATES.some((state) => state.id === saved.stateOfOrigin) ? (saved.stateOfOrigin as string) : ''
     draft.position = isPosition(saved.position) ? saved.position : null
     const type = draft.position ? playerTypeFor(draft.position) : null
@@ -74,6 +89,7 @@ const sanitizeDraft = (raw: unknown): Draft | null => {
             draft.playstyles = []
         }
     }
+    if (isSubmissionKey(saved.submissionKey)) draft.submissionKey = saved.submissionKey
     draft.step = [1, 2, 3, 4].includes(saved.step as number) ? (saved.step as RegistrationStep) : 1
     return draft
 }
@@ -81,6 +97,7 @@ const sanitizeDraft = (raw: unknown): Draft | null => {
 export const useRegistration = (token: string) => {
     const status = ref<InvitationStatus>('loading')
     const expiresAt = ref<string | null>(null)
+    const kind = ref<InvitationKind | null>(null)
     const draft = reactive<Draft>(emptyDraft())
     const photo = ref<Blob | null>(null)
     const photoUrl = ref<string | null>(null)
@@ -91,6 +108,8 @@ export const useRegistration = (token: string) => {
     const result = ref<{ overall: number; rarity: Player['rarity'] } | null>(null)
     const restoredDraft = ref(false)
     let storageKey: string | null = null
+    // Batch links are shared, so their drafts stay in this tab only and never reach the next person on the same device.
+    let store: Storage = localStorage
 
     const playerType = computed(() => (draft.position ? playerTypeFor(draft.position) : null))
     const spend = computed(() => buildSpend(draft, config))
@@ -122,7 +141,7 @@ export const useRegistration = (token: string) => {
         }
     })
 
-    const identityComplete = computed(() => draft.fullName.trim().length >= 2 && draft.displayName.trim().length >= 2 && Boolean(draft.stateOfOrigin))
+    const identityComplete = computed(() => draft.fullName.trim().length >= NAME_LIMITS.minimum && draft.displayName.trim().length >= NAME_LIMITS.minimum && Boolean(draft.stateOfOrigin))
     const profileComplete = computed(() => Boolean(draft.position && draft.preferredFoot))
 
     let persistTimer: ReturnType<typeof setTimeout> | undefined
@@ -130,7 +149,7 @@ export const useRegistration = (token: string) => {
     const writeDraft = () => {
         if (!storageKey || submitted.value || status.value !== 'valid') return
         try {
-            localStorage.setItem(storageKey, JSON.stringify({ ...draft }))
+            store.setItem(storageKey, JSON.stringify({ ...draft }))
         } catch {
             return
         }
@@ -147,16 +166,21 @@ export const useRegistration = (token: string) => {
         status.value = 'loading'
         try {
             const response = await fetch(`/api/invitation?token=${encodeURIComponent(token)}`, { headers: { accept: 'application/json' } })
-            const body = (await response.json()) as { status?: InvitationStatus; expiresAt?: string | null }
+            const body = (await response.json()) as { status?: InvitationStatus; expiresAt?: string | null; kind?: InvitationKind | null }
             if (!response.ok || !body.status) throw new Error('lookup failed')
             expiresAt.value = body.expiresAt ?? null
+            kind.value = body.kind ?? null
             storageKey = `${DRAFT_PREFIX}${await hashToken(token)}`
-            if (body.status !== 'valid') {
+            if (kind.value === 'batch') {
                 localStorage.removeItem(storageKey)
+                store = sessionStorage
+            }
+            if (body.status !== 'valid') {
+                store.removeItem(storageKey)
                 status.value = body.status
                 return
             }
-            const saved = sanitizeDraft(JSON.parse(localStorage.getItem(storageKey) ?? 'null'))
+            const saved = sanitizeDraft(JSON.parse(store.getItem(storageKey) ?? 'null'))
             if (saved) {
                 Object.assign(draft, saved)
                 restoredDraft.value = true
@@ -251,6 +275,7 @@ export const useRegistration = (token: string) => {
         try {
             const form = new FormData()
             form.set('token', token)
+            form.set('submissionKey', draft.submissionKey)
             form.set('payload', JSON.stringify({
                 fullName: draft.fullName,
                 displayName: draft.displayName,
@@ -267,7 +292,7 @@ export const useRegistration = (token: string) => {
             const body = (await response.json().catch(() => ({}))) as { status?: InvitationStatus; error?: string; details?: string[]; player?: { overall: number; rarity: Player['rarity'] } }
             if (response.status === 410 && body.status) {
                 status.value = body.status
-                if (storageKey) localStorage.removeItem(storageKey)
+                if (storageKey) store.removeItem(storageKey)
                 return false
             }
             if (!response.ok) {
@@ -277,7 +302,7 @@ export const useRegistration = (token: string) => {
             }
             result.value = body.player ? { overall: body.player.overall, rarity: body.player.rarity } : null
             submitted.value = true
-            if (storageKey) localStorage.removeItem(storageKey)
+            if (storageKey) store.removeItem(storageKey)
             return true
         } catch {
             submitError.value = 'No connection. Your build is saved on this device, so try again in a moment.'
@@ -291,6 +316,7 @@ export const useRegistration = (token: string) => {
         config,
         status,
         expiresAt,
+        kind,
         draft,
         photo,
         photoUrl,

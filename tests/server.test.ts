@@ -1,6 +1,6 @@
 import { afterEach, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { clientKey, isTokenShape, sha256 } from '../api/_lib/server.ts'
+import { clientKey, isSubmissionKey, isTokenShape, sha256 } from '../api/_lib/server.ts'
 
 const request = (headers: Record<string, string>) => new Request('http://localhost/api/invitation', { headers })
 
@@ -26,5 +26,12 @@ describe('server request helpers', () => {
         assert.equal(isTokenShape('short'), false)
         assert.equal(isTokenShape(`${'a'.repeat(40)}/..`), false)
         assert.equal(isTokenShape(null), false)
+    })
+
+    it('only accepts UUID submission keys for idempotency', () => {
+        assert.equal(isSubmissionKey('3f2b8c1e-9d4a-4f6b-8a2c-1e5d7f9b0c3a'), true)
+        assert.equal(isSubmissionKey('not-a-key'), false)
+        assert.equal(isSubmissionKey(`${'a'.repeat(36)}`), false)
+        assert.equal(isSubmissionKey(null), false)
     })
 })

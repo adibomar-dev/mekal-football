@@ -8,12 +8,16 @@ import PlayerSelectionSheet from '@/components/xi/PlayerSelectionSheet.vue'
 import PlayerCard from '@/components/cards/PlayerCard.vue'
 import SubstituteBench from '@/components/xi/SubstituteBench.vue'
 import LineupExport from '@/components/xi/LineupExport.vue'
+import MatchComingSoon from '@/components/xi/MatchComingSoon.vue'
 import { useLineupExport } from '@/composables/useLineupExport'
 import { provideSquadBuilder } from '@/composables/useSquadBuilder'
 import { provideSquadDrag } from '@/composables/useSquadDrag'
+import { MATCH_SIMULATOR_ENABLED } from '@/config/features'
 import type { Player } from '@/types/player'
 
-const MatchCentre = defineAsyncComponent(() => import('@/components/match/MatchCentre.vue'))
+// The simulator stays in the codebase but is only bundled and reachable when the release flag is on.
+const MatchCentre = MATCH_SIMULATOR_ENABLED ? defineAsyncComponent(() => import('@/components/match/MatchCentre.vue')) : null
+const matchEnabled = MatchCentre !== null
 
 const props = defineProps<{ players: Player[] }>()
 
@@ -31,6 +35,7 @@ const exporting = ref(false)
 const lineupExport = useLineupExport(poster, exporting)
 
 const matchOpen = ref(false)
+const comingSoonOpen = ref(false)
 
 const shareLabel = computed(() => (lineupExport.state.value === 'working' ? 'Creating image...' : 'Share your XI'))
 
@@ -50,7 +55,15 @@ const onSelectSlot = (id: string) => builder.select({ kind: 'slot', id })
 
 const pickForMe = () => builder.autoPick()
 
-const resetLineup = () => builder.reset()
+const resetLineup = () => {
+    if (!builder.filled.value && !builder.benchPlayers.value.some(Boolean)) return
+    if (window.confirm('Reset your XI? This clears the pitch, bench and captain.')) builder.reset()
+}
+
+const openMatch = () => {
+    if (matchEnabled) matchOpen.value = true
+    else comingSoonOpen.value = true
+}
 
 const undo = () => builder.undo()
 
@@ -128,10 +141,15 @@ onBeforeUnmount(() => {
             <SquadAnalysis />
 
             <div class="xi__actions">
-                <button class="btn btn--secondary" type="button" @click="pickForMe">Pick for me</button>
-                <button class="btn btn--ghost" type="button" @click="resetLineup">Reset</button>
+                <button class="btn btn--secondary xi__auto" type="button" title="Fill the squad by position fit, then rating" @click="pickForMe">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z" /></svg>
+                    Auto pick
+                </button>
+                <button class="xi__reset" type="button" title="Reset squad" aria-label="Reset squad" @click="resetLineup">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" /></svg>
+                </button>
                 <p class="xi__notice" :class="{ 'is-error': lineupExport.state.value === 'error' }" aria-live="polite">{{ lineupExport.message.value ?? builder.notice.value }}</p>
-                <button class="btn btn--secondary xi__simulate" type="button" title="Play a simulated match against a fictional opponent" @click="matchOpen = true">Play match</button>
+                <button v-if="matchEnabled" class="btn btn--secondary xi__simulate" type="button" :title="matchEnabled ? 'Play a simulated match against a fictional opponent' : 'Match simulator coming soon'" @click="openMatch">Play match</button>
                 <button class="btn btn--primary xi__share" type="button" :disabled="lineupExport.state.value === 'working' || !builder.filled.value" :aria-busy="lineupExport.state.value === 'working'" @click="lineupExport.share">{{ shareLabel }}</button>
             </div>
 
@@ -159,7 +177,8 @@ onBeforeUnmount(() => {
         <LineupExport v-if="exporting" ref="poster" />
 
         <Teleport to="body">
-            <MatchCentre v-if="matchOpen" @close="matchOpen = false" />
+            <MatchCentre v-if="MatchCentre && matchOpen" @close="matchOpen = false" />
+            <MatchComingSoon v-if="comingSoonOpen" @close="comingSoonOpen = false" />
         </Teleport>
     </section>
 </template>
@@ -286,6 +305,47 @@ onBeforeUnmount(() => {
     border-top: 1px solid var(--c-line);
 }
 
+.xi__auto svg {
+    width: 16px;
+    flex: none;
+    fill: currentColor;
+    color: var(--c-accent);
+}
+
+.xi__reset {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--c-line);
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--c-text-muted);
+    cursor: pointer;
+    transition: border-color var(--dur-fast), color var(--dur-fast), background var(--dur-fast);
+}
+
+.xi__reset:hover {
+    border-color: var(--c-line-strong);
+    background: rgb(248 250 252 / 0.06);
+    color: var(--c-text);
+}
+
+.xi__reset:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+}
+
+.xi__reset svg {
+    width: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 .xi__notice {
     flex: 1;
     min-width: 12ch;
@@ -405,7 +465,7 @@ onBeforeUnmount(() => {
 @media (max-width: 560px) {
     .xi__actions {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: minmax(0, 1fr) auto;
     }
 
     .xi__notice {

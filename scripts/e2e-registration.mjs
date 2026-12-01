@@ -69,12 +69,13 @@ const openInv = async (token) => (await fetch(`${BASE}/api/invitation?token=${to
 
 const attrs = (o = {}) => ({ pac: 40, sho: 40, pas: 40, dri: 40, def: 40, phy: 40, ...o })
 
-const resetLimits = () => sql(`delete from public.request_limits where key like 'register:%' or key like 'invitation:%';`)
+const resetLimits = () => sql(`delete from public.request_limits where key like 'register:%' or key like 'register-invite:%' or key like 'invitation:%';`)
 
 const submit = async (token, payload, photo) => {
     await resetLimits()
     const form = new FormData()
     form.set('token', token)
+    form.set('submissionKey', crypto.randomUUID())
     form.set('payload', JSON.stringify(payload))
     if (photo) form.set('photo', new Blob([photo.buffer], { type: photo.type }), photo.name)
     const post = () => fetch(`${BASE}/api/register`, { method: 'POST', body: form })

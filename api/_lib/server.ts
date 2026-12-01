@@ -47,17 +47,25 @@ const clientIp = (request: Request) => {
 
 export const clientKey = (request: Request) => sha256(clientIp(request)).slice(0, 32)
 
-export const allowRequest = async (request: Request, action: string, limit: number, windowSeconds: number) => {
-    const { data, error } = await adminClient().rpc('hit_rate_limit', { p_key: `${action}:${clientKey(request)}`, p_limit: limit, p_window: `${windowSeconds} seconds` })
+const hitLimit = async (key: string, limit: number, windowSeconds: number) => {
+    const { data, error } = await adminClient().rpc('hit_rate_limit', { p_key: key, p_limit: limit, p_window: `${windowSeconds} seconds` })
     if (error) throw error
     return data === true
 }
 
-export type InvitationStatus = 'valid' | 'invalid' | 'expired' | 'revoked' | 'used'
+export const allowRequest = (request: Request, action: string, limit: number, windowSeconds: number) => hitLimit(`${action}:${clientKey(request)}`, limit, windowSeconds)
+
+/** Rate limit shared by everyone using one invitation, so a leaked batch link cannot be flooded from many addresses. */
+export const allowInvitation = (token: string, action: string, limit: number, windowSeconds: number) => hitLimit(`${action}:${sha256(token).slice(0, 32)}`, limit, windowSeconds)
+
+export const isSubmissionKey = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+
+export type InvitationStatus = 'valid' | 'invalid' | 'expired' | 'revoked' | 'used' | 'closed' | 'full'
+export type InvitationKind = 'individual' | 'batch'
 
 export const openInvitation = async (token: string, durationHours: number) => {
     const { data, error } = await adminClient().rpc('open_player_invitation', { p_token_hash: sha256(token), p_duration: `${durationHours} hours` })
     if (error) throw error
-    const row = (Array.isArray(data) ? data[0] : data) as { status: InvitationStatus; expires_at: string | null } | undefined
-    return { status: row?.status ?? 'invalid', expiresAt: row?.expires_at ?? null }
+    const row = (Array.isArray(data) ? data[0] : data) as { status: InvitationStatus; expires_at: string | null; kind?: InvitationKind | null } | undefined
+    return { status: row?.status ?? 'invalid', expiresAt: row?.expires_at ?? null, kind: row?.kind ?? null }
 }

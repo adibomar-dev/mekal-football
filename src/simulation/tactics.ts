@@ -1,4 +1,4 @@
-import type { SimSideInput } from './types.js'
+import type { CoreTactics } from '../matchcore/config/tactics.js'
 
 export type Mentality = 'defensive' | 'balanced' | 'attacking'
 export type Level = 'low' | 'standard' | 'high'
@@ -36,23 +36,7 @@ export const PRESETS: Record<PresetId, { label: string; description: string; tac
 
 export const presetTactics = (id: PresetId): TeamTactics => ({ preset: id, ...PRESETS[id].tactics })
 
-const LEVEL = { low: 30, standard: 55, high: 80 }
-const TEMPO = { slow: 47, normal: 56, fast: 70 }
-const WIDTH = { narrow: 32, balanced: 55, wide: 78 }
-const LINE = { deep: 30, standard: 50, high: 72 }
-
-// Maps the five manager controls onto the engine's own tactical parameters. Every value changes engine behaviour:
-// press distance and stamina drain, pass frequency and risk, lateral spread, defensive line height and compactness.
-export const toEngineTactics = (tactics: TeamTactics, formation: string) => ({
-    formation,
-    style: 'balanced' as SimSideInput['style'],
-    mentality: tactics.mentality,
-    press: LEVEL[tactics.pressing],
-    tempo: TEMPO[tactics.tempo],
-    width: WIDTH[tactics.width],
-    defensiveLine: LINE[tactics.line],
-    compactness: tactics.width === 'narrow' ? 72 : tactics.width === 'wide' ? 45 : 58,
-    focus: tactics.width === 'wide' ? 'wide' as const : tactics.width === 'narrow' ? 'central' as const : 'balanced' as const
-})
+// The manager controls map one-to-one onto MatchCore tactics (see src/matchcore/config/tactics.ts for their effects).
+export const toCoreTactics = ({ mentality, pressing, tempo, width, line }: TeamTactics): CoreTactics => ({ mentality, pressing, tempo, width, line })
 
 export const describeTactics = (tactics: TeamTactics) => (tactics.preset !== 'custom' ? PRESETS[tactics.preset].label : 'Custom')

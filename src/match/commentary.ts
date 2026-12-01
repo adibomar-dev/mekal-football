@@ -1,4 +1,5 @@
 import type { MatchEvent } from '../simulation/live/types.js'
+import { BIG_SAVE } from './highlights.js'
 
 export interface CommentaryContext {
     name: (id: string | null) => string
@@ -61,7 +62,13 @@ export const describe = (event: MatchEvent, { name, team }: CommentaryContext, d
         case 'interception':
             return detailed ? pick(event, [`${player} reads it and intercepts.`, `${player} cuts out the pass.`]) : null
         case 'tackle':
+            // A tackle only carries a trait when the trait decided it (Ball Winner): one line, with the trait's flavour.
+            if (event.playstyles.includes('ball-winner')) return detailed ? pick(event, [`${player} times the challenge perfectly and wins a crucial tackle on ${other}.`, `${player} steps in and wins the ball off ${other}.`]) : null
             return detailed ? pick(event, [`${player} wins it back from ${other}.`, `Strong tackle by ${player}.`]) : null
+        case 'trait':
+            // Genuine trait effects. Tackles are described on the tackle itself, so only effects without their own line appear here.
+            if (event.trait?.id === 'quick-burst' && event.trait.result === 'success') return detailed ? pick(event, [`${player} bursts clear of ${other}.`, `A sharp first step from ${player} leaves ${other} behind.`]) : null
+            return null
         case 'foul':
             return detailed ? `Foul by ${player} on ${other}.` : null
         case 'yellow_card':
@@ -88,4 +95,4 @@ export const describe = (event: MatchEvent, { name, team }: CommentaryContext, d
 }
 
 // Events that always belong in the timeline once revealed.
-export const isTimelineEvent = (event: MatchEvent) => ['goal', 'red_card', 'yellow_card', 'substitution', 'half_time', 'full_time', 'penalty', 'injury', 'formation_change'].includes(event.type) || (event.type === 'save' && (event.chance ?? 0) >= 0.66)
+export const isTimelineEvent = (event: MatchEvent) => ['goal', 'red_card', 'yellow_card', 'substitution', 'half_time', 'full_time', 'penalty', 'injury', 'formation_change'].includes(event.type) || (event.type === 'save' && (event.chance ?? 0) >= BIG_SAVE)

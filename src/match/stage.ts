@@ -1,16 +1,27 @@
 import { createAnimator } from '../highlights/animation.js'
 import { contactDelay, type CharacterMetadata } from '../highlights/metadata.js'
-import { faceTowards } from '../highlights/scriptBuilder.js'
+import { PRESENTATION } from '../highlights/presentation.js'
+import { faceTowards } from '../highlights/view.js'
 import type { ActionAnim, MatchFrame, PlayerAction, PlayerFrame, View } from '../highlights/types.js'
 import type { Frame, MatchEvent, RosterEntry } from '../simulation/live/types.js'
 
-const BADGE_SECONDS = 1.8
 const FOCUS_SECONDS = 5
-const BADGE_EVENTS = new Set(['goal', 'save', 'penalty', 'blocked', 'tackle', 'interception', 'keeper_claim', 'free_kick', 'corner', 'aerial_duel'])
 
 export interface Badge {
     playerId: string
     playstyle: string
+    /** 0–1 fade, computed from playback time so replays and skips stay consistent. */
+    alpha: number
+}
+
+/**
+ * Which genuine trait effects get an on-pitch indicator, and how important they are (higher wins when space is short).
+ * A failed action shows nothing: the trait acted, but there is nothing worth recognising on the pitch.
+ */
+export const indicatorPriority = (event: MatchEvent) => {
+    const trait = event.trait
+    if (event.type !== 'trait' || !trait || trait.result === 'failure') return 0
+    return trait.decisive ? 2 : 1
 }
 
 export interface StageFrame extends MatchFrame {
@@ -22,11 +33,35 @@ const lerp = (a: number, b: number, s: number) => a + (b - a) * s
 // Sorted store of engine frames with interpolation. Old frames are pruned unless they belong to a kept window.
 export class FrameStore {
     frames: Frame[] = []
+    // Cumulative distance each player has run up to each frame (m). Drives stride animation; jumps across cuts are ignored.
+    private readonly travelled = new WeakMap<Frame, Float64Array>()
 
     push(frames: readonly Frame[]) {
         frames.forEach((frame) => {
-            if (!this.frames.length || frame.t > this.frames.at(-1)!.t) this.frames.push(frame)
+            const last = this.frames.at(-1)
+            if (last && frame.t <= last.t) return
+            const slots = frame.positions.length / 2
+            const before = last ? this.travelled.get(last) : undefined
+            const distances = new Float64Array(slots)
+            for (let slot = 0; slot < slots; slot += 1) {
+                const previous = before?.[slot] ?? 0
+                const ax = last?.positions[slot * 2] ?? -1
+                const bx = frame.positions[slot * 2]!
+                const step = !last || frame.cut === 'all' || ax < 0 || bx < 0 ? 0 : Math.hypot(bx - ax, frame.positions[slot * 2 + 1]! - last.positions[slot * 2 + 1]!)
+                distances[slot] = previous + step
+            }
+            this.travelled.set(frame, distances)
+            this.frames.push(frame)
         })
+    }
+
+    /** Distance the player in `slot` has run by time t (interpolated like positions). m */
+    distance(slot: number, t: number) {
+        const sample = this.sample(t)
+        if (!sample) return 0
+        const a = this.travelled.get(sample.a)?.[slot] ?? 0
+        const b = this.travelled.get(sample.b)?.[slot] ?? a
+        return lerp(a, b, sample.mix)
     }
 
     index(t: number) {
@@ -43,12 +78,23 @@ export class FrameStore {
         return found
     }
 
+    // `mix` interpolates players, `ballMix` the ball. A frame marked as a cut is never interpolated into:
+    // the previous frame is held until the cut frame's time, then the view switches.
     sample(t: number) {
         const index = this.index(t)
-        if (index < 0) return this.frames[0] ? { a: this.frames[0], b: this.frames[0], mix: 0 } : null
+        if (index < 0) return this.frames[0] ? { a: this.frames[0], b: this.frames[0], mix: 0, ballMix: 0 } : null
         const a = this.frames[index]!
         const b = this.frames[index + 1] ?? a
-        return { a, b, mix: b.t > a.t ? Math.min(1, (t - a.t) / (b.t - a.t)) : 0 }
+        const mix = b.t > a.t ? Math.min(1, (t - a.t) / (b.t - a.t)) : 0
+        return { a, b, mix: b.cut === 'all' ? 0 : mix, ballMix: b.cut ? 0 : mix }
+    }
+
+    /** True when a cut frame lies in (from, to]: velocities measured across it are meaningless. */
+    cutBetween(from: number, to: number) {
+        for (let index = Math.max(0, this.index(from)); index < this.frames.length && this.frames[index]!.t <= to; index += 1) {
+            if (this.frames[index]!.t > from && this.frames[index]!.cut === 'all') return true
+        }
+        return false
     }
 
     position(slot: number, t: number) {
@@ -72,10 +118,11 @@ export class FrameStore {
 // Builds renderer frames from authoritative engine frames and events. It never invents outcomes.
 export const createStage = (metadata: CharacterMetadata, roster: readonly RosterEntry[], store: FrameStore) => {
     const animator = createAnimator(metadata)
+    const config = PRESENTATION.traitBadges
     const actions = new Map<string, PlayerAction[]>()
     const seen = new Set<number>()
     const focus: { playerId: string; t: number }[] = []
-    const badges: { playerId: string; playstyle: string; t: number }[] = []
+    const badges: { playerId: string; playstyle: string; t: number; priority: number }[] = []
     const byId = new Map(roster.map((entry) => [entry.id, entry]))
 
     const add = (action: PlayerAction) => {
@@ -88,7 +135,8 @@ export const createStage = (metadata: CharacterMetadata, roster: readonly Roster
     const ballAt = (t: number) => {
         const sample = store.sample(t)
         if (!sample) return null
-        return { x: lerp(sample.a.ball[0], sample.b.ball[0], sample.mix), y: lerp(sample.a.ball[1], sample.b.ball[1], sample.mix), h: lerp(sample.a.ball[2], sample.b.ball[2], sample.mix) }
+        const mix = sample.ballMix
+        return { x: lerp(sample.a.ball[0], sample.b.ball[0], mix), y: lerp(sample.a.ball[1], sample.b.ball[1], mix), h: lerp(sample.a.ball[2], sample.b.ball[2], mix) }
     }
 
     const faceFor = (playerId: string, t: number, fallback: View): View => {
@@ -154,7 +202,12 @@ export const createStage = (metadata: CharacterMetadata, roster: readonly Roster
                     })
                     break
             }
-            if (event.playstyles.length && event.playerId && BADGE_EVENTS.has(event.type)) event.playstyles.forEach((playstyle) => badges.push({ playerId: event.playerId!, playstyle, t: event.t }))
+            const priority = indicatorPriority(event)
+            if (priority && event.playerId && event.trait) {
+                // One indicator per player and trait at a time: a repeat within the display time is not shown again.
+                const repeat = badges.some((badge) => badge.playerId === event.playerId && badge.playstyle === event.trait!.id && event.t - badge.t < config.seconds)
+                if (!repeat) badges.push({ playerId: event.playerId, playstyle: event.trait.id, t: event.t, priority })
+            }
         })
     }
 
@@ -169,6 +222,17 @@ export const createStage = (metadata: CharacterMetadata, roster: readonly Roster
         return found
     }
 
+    // Indicators active at t, never before their event, fading in and out, limited to the most important few.
+    const visibleBadges = (t: number): Badge[] =>
+        badges
+            .filter((badge) => t >= badge.t && t < badge.t + config.seconds)
+            .sort((a, b) => b.priority - a.priority || b.t - a.t)
+            .slice(0, config.maxVisible)
+            .map((badge) => {
+                const age = t - badge.t
+                return { playerId: badge.playerId, playstyle: badge.playstyle, alpha: Math.min(1, age / config.fadeIn, (config.seconds - age) / config.fadeOut) }
+            })
+
     const ballSpin = (t: number, ball: { x: number; y: number }) => {
         const next = ballAt(t + 0.1)
         const speed = next ? Math.hypot(next.x - ball.x, next.y - ball.y) * 10 : 0
@@ -181,16 +245,19 @@ export const createStage = (metadata: CharacterMetadata, roster: readonly Roster
         const ownerIndex = sample.mix < 0.5 ? sample.a.owner : sample.b.owner
         const ball = ballAt(t)!
         const players: PlayerFrame[] = []
+        const window = PRESENTATION.locomotion.velocityWindow
+        const acrossCut = store.cutBetween(t - window, t + window)
         roster.forEach((entry) => {
             const here = store.position(entry.index, t)
             if (!here) return
-            const before = store.position(entry.index, t - 0.15) ?? here
-            const after = store.position(entry.index, t + 0.15) ?? here
-            const move = { x: (after.x - before.x) / 0.3, y: (after.y - before.y) / 0.3 }
+            // Rendered world-space velocity: the same interpolated positions the sprite is drawn at.
+            const before = acrossCut ? here : store.position(entry.index, t - window) ?? here
+            const after = acrossCut ? here : store.position(entry.index, t + window) ?? here
+            const move = { x: (after.x - before.x) / (2 * window), y: (after.y - before.y) / (2 * window) }
             const speed = Math.hypot(move.x, move.y)
-            const view: View = speed > 0.6 ? faceTowards({ x: 0, y: 0 }, move) : faceTowards(here, ball)
+            const view: View = speed > PRESENTATION.locomotion.idleSpeed ? faceTowards({ x: 0, y: 0 }, move) : faceTowards(here, ball)
             const current = actionAt(entry.id, t)
-            const animation = animator.resolve({ t, speed, view, goalkeeper: entry.goalkeeper, action: current })
+            const animation = animator.resolve({ t, speed, travelled: store.distance(entry.index, t), view, goalkeeper: entry.goalkeeper, action: current })
             players.push({
                 id: entry.id,
                 side: entry.side,
@@ -212,7 +279,7 @@ export const createStage = (metadata: CharacterMetadata, roster: readonly Roster
             ball: { x: ball.x, y: ball.y, height: ball.h, spin: ballSpin(t, ball) },
             ballOwnerId: ownerIndex >= 0 ? roster[ownerIndex]?.id ?? null : null,
             focusPlayerId: focusing?.playerId ?? null,
-            badges: badges.filter((badge) => t >= badge.t && t < badge.t + BADGE_SECONDS)
+            badges: visibleBadges(t)
         }
     }
 

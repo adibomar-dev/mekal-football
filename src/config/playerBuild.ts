@@ -45,6 +45,9 @@ export const getBuildConfig = (version: number = CURRENT_BUILD_VERSION) => {
     return config
 }
 
+/** Name length limits, shared by the creator form and server validation. */
+export const NAME_LIMITS = { fullName: 80, displayName: 20, minimum: 2 }
+
 export const PHOTO_RULES = {
     maxBytes: 3 * 1024 * 1024,
     minWidth: 300,

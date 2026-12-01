@@ -1,6 +1,8 @@
 import Phaser from 'phaser'
 import { ASSET_BASE, type AssetMetadata } from '../metadata.js'
-import { PITCH } from '../scriptBuilder.js'
+import { createCameraFollow } from '../cameraFollow.js'
+import { PRESENTATION } from '../presentation.js'
+import { PITCH } from '../view.js'
 import type { CameraTarget } from '../camera.js'
 import type { Point } from '../types.js'
 import type { FrameSource, MatchRenderer, RendererScene } from './types.js'
@@ -14,7 +16,8 @@ interface PlayerView {
 }
 
 const LABEL_DEPTH = 100000
-const ZOOM_MS = 650
+const CAMERA = PRESENTATION.camera
+const BADGES = PRESENTATION.traitBadges
 
 export const createPhaserRenderer = (parent: HTMLElement, assets: AssetMetadata, scene: RendererScene, source: FrameSource): MatchRenderer => {
     const [pitchX0, pitchY0, pitchX1, pitchY1] = assets.stadium.pitch
@@ -90,7 +93,8 @@ export const createPhaserRenderer = (parent: HTMLElement, assets: AssetMetadata,
             const camera = this.cameras.main
             camera.setBounds(0, 0, assets.stadium.size[0], assets.stadium.size[1])
             camera.setRoundPixels(true)
-            camera.startFollow(this.follow, true, 0.08, 0.08)
+            // The follow zone is already smoothed (cameraFollow), so Phaser tracks it exactly: one smoothing stage, no deadzone.
+            camera.startFollow(this.follow, true, 1, 1)
             camera.setZoom(this.zoomFor('pitch'))
             camera.centerOn(assets.stadium.size[0] / 2, assets.stadium.size[1] / 2)
             this.scale.on('resize', () => this.applyZoom(this.zoomTarget ? 'keep' : 'pitch', true))
@@ -100,8 +104,8 @@ export const createPhaserRenderer = (parent: HTMLElement, assets: AssetMetadata,
         private zoomFor(kind: CameraTarget['zoom']) {
             const fit = Math.min(this.scale.width / (pitchX1 - pitchX0 + 220), this.scale.height / (pitchY1 - pitchY0 + 180))
             if (kind === 'pitch') return fit
-            const follow = Math.min(2.4, Math.max(1, fit * 2.6))
-            return kind === 'focus' ? Math.min(3, follow * 1.35) : follow
+            const follow = Math.min(CAMERA.followMax, Math.max(CAMERA.followMin, fit * CAMERA.followFactor))
+            return kind === 'focus' ? Math.min(CAMERA.focusMax, follow * CAMERA.focusFactor) : follow
         }
 
         private lastKind: CameraTarget['zoom'] | null = null
@@ -111,10 +115,11 @@ export const createPhaserRenderer = (parent: HTMLElement, assets: AssetMetadata,
             if (!immediate && Math.abs(target - this.zoomTarget) < 0.01) return
             this.zoomTarget = target
             if (immediate) this.cameras.main.setZoom(target)
-            else this.cameras.main.zoomTo(target, ZOOM_MS, 'Sine.easeInOut', true)
+            else this.cameras.main.zoomTo(target, CAMERA.zoomMs, 'Sine.easeInOut', true)
         }
 
         private seen = new Set<string>()
+        private readonly glide = createCameraFollow(CAMERA.follow)
 
         update(_time: number, delta: number) {
             const { frame, camera } = source(Math.min(0.1, delta / 1000))
@@ -127,7 +132,7 @@ export const createPhaserRenderer = (parent: HTMLElement, assets: AssetMetadata,
                 const at = toPixels(player)
                 view.sprite.setVisible(true).setPosition(Math.round(at.x), Math.round(at.y)).setFrame(player.frame).setDepth(at.y)
                 view.number.setVisible(true).setPosition(Math.round(at.x), Math.round(at.y - 37))
-                view.name.setPosition(Math.round(at.x), Math.round(at.y + 3)).setVisible(player.featured)
+                view.name.setPosition(Math.round(at.x), Math.round(at.y + 3)).setVisible(player.featured || (frame.badges ?? []).some((badge) => badge.playerId === player.id))
             })
             this.views.forEach((view, id) => {
                 if (this.seen.has(id)) return
@@ -143,12 +148,13 @@ export const createPhaserRenderer = (parent: HTMLElement, assets: AssetMetadata,
                 active.add(key)
                 let image = this.badges.get(key)
                 if (!image) {
-                    image = this.add.image(0, 0, `badge-${badge.playstyle}`).setDisplaySize(18, 18).setDepth(LABEL_DEPTH + 1).setAlpha(0)
-                    this.tweens.add({ targets: image, alpha: 1, duration: 180 })
+                    image = this.add.image(0, 0, `badge-${badge.playstyle}`).setDepth(LABEL_DEPTH + 1)
                     this.badges.set(key, image)
                 }
+                // Same size on screen at every zoom; fade comes from playback time (stage), so skips never flash old icons.
+                const size = BADGES.size / this.cameras.main.zoom
                 const at = toPixels(player)
-                image.setPosition(Math.round(at.x), Math.round(at.y - 58))
+                image.setDisplaySize(size, size).setAlpha(badge.alpha).setPosition(Math.round(at.x), Math.round(at.y - BADGES.offset))
             })
             this.badges.forEach((image, key) => {
                 if (active.has(key)) return
@@ -159,7 +165,7 @@ export const createPhaserRenderer = (parent: HTMLElement, assets: AssetMetadata,
             const lift = frame.ball.height * scaleY
             this.ballShadow.setPosition(Math.round(ground.x), Math.round(ground.y)).setDepth(ground.y - 0.5).setAlpha(Math.max(0.25, 0.8 - frame.ball.height * 0.08))
             this.ball.setPosition(Math.round(ground.x), Math.round(ground.y - lift + 2)).setDepth(ground.y + 0.5).setFrame(Math.floor(Math.abs(frame.ball.spin)) % assets.ball.frames)
-            const focus = toPixels(camera.center)
+            const focus = toPixels(this.glide.update(camera.center, camera.zoom, Math.min(0.1, delta / 1000)))
             this.follow.setPosition(focus.x, focus.y)
             if (camera.zoom !== this.lastKind) {
                 this.lastKind = camera.zoom

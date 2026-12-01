@@ -1,7 +1,6 @@
 import { findFormation } from '../../data/formations.js'
 import type { Attribute, Attributes, Position } from '../../types/player.js'
 import { profileAttributes } from '../adapters/squadAdapter.js'
-import { engineFormation } from '../config.js'
 import { presetTactics, type TeamTactics } from '../tactics.js'
 import type { SimPlayerInput, SimSideInput } from '../types.js'
 
@@ -186,13 +185,14 @@ export const OPPONENTS: Opponent[] = DEFINITIONS.map(({ starters, bench, ...defi
 
 export const findOpponent = (id: string) => OPPONENTS.find((opponent) => opponent.id === id) ?? OPPONENTS[0]!
 
-const toInput = (player: OpponentPlayer, slotPosition: Position, slotX: number): SimPlayerInput => ({
+const toInput = (player: OpponentPlayer, slotPosition: Position, slotX: number, slotY: number): SimPlayerInput => ({
     id: player.id,
     name: player.name,
     number: player.number,
     position: player.position,
     slotPosition,
     slotX,
+    slotY,
     attributes: player.attributes,
     fitMultiplier: 1,
     playstyles: player.playstyles,
@@ -207,10 +207,10 @@ export const opponentSide = (opponent: Opponent): SimSideInput => {
     const starters = opponent.players.filter((player) => player.starter)
     return {
         name: opponent.name,
-        formation: engineFormation(formation),
+        formation: formation.id,
         style: 'balanced',
-        starters: formation.slots.map((slot, index) => toInput(starters[index]!, slot.position, slot.x)),
-        bench: opponent.players.filter((player) => !player.starter).map((player) => toInput(player, player.position, 50)),
+        starters: formation.slots.map((slot, index) => toInput(starters[index]!, slot.position, slot.x, slot.y)),
+        bench: opponent.players.filter((player) => !player.starter).map((player) => toInput(player, player.position, 50, 50)),
         captainId: null
     }
 }

@@ -106,8 +106,8 @@ const kickoff = async () => {
     highlights.value = null
     const kits = chooseKits(opponent.value)
     teams.value = {
-        home: teamInfo('home', 'Mekal FC', 'MEK', kits.mekal, kits.mekalKeeper),
-        away: teamInfo('away', opponent.value.name, opponent.value.short, kits.opponent, kits.opponentKeeper)
+        home: { ...teamInfo('home', 'Mekal FC', 'MEK', kits.mekal, kits.mekalKeeper), colour: kits.colours.mekal },
+        away: { ...teamInfo('away', opponent.value.name, opponent.value.short, kits.opponent, kits.opponentKeeper), colour: kits.colours.opponent }
     }
     const mekal = buildMekalSide({ formation: builder.formation.value, entries: builder.lineup.value, bench: bench.value.filter((player): player is Player => Boolean(player)), captainId: builder.captainId.value })
     const metadata = await loadMetadata()
@@ -300,6 +300,13 @@ onBeforeUnmount(() => {
     width: 100%;
     padding: 0;
     overflow: hidden;
+}
+
+/* On small screens the live match stacks pitch and information, so the body scrolls instead. */
+@media (max-width: 900px) {
+    .centre__body.is-full {
+        overflow-y: auto;
+    }
 }
 
 .centre__loading {

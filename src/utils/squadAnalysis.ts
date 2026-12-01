@@ -24,6 +24,18 @@ export interface SquadAnalysis {
 
 export type SquadStrength = Record<SquadUnit, number | null>
 
+export type StrengthTier = 'elite' | 'strong' | 'solid' | 'weak'
+
+/** Display-only colour bands for unit ratings, highest first. Does not affect any rating calculation. */
+export const STRENGTH_TIERS: readonly { tier: StrengthTier; min: number }[] = [
+    { tier: 'elite', min: 80 },
+    { tier: 'strong', min: 70 },
+    { tier: 'solid', min: 60 },
+    { tier: 'weak', min: 0 }
+]
+
+export const strengthTier = (value: number): StrengthTier => STRENGTH_TIERS.find(({ min }) => value >= min)?.tier ?? 'weak'
+
 export interface SquadSnapshot {
     formationId: string
     starters: {

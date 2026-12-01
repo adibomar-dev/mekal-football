@@ -6,9 +6,7 @@ values
   ('hafiz-najib', 'Hafiz Najib', null, 20, 'RW', 85, 74, 71, 81, 36, 66, 77, 'gold', 'right', 'Quick Step', 30, 14, 11, 3, 'approved'),
   ('hanir-hamzah', 'Hanir Hamzah', null, 7, 'CM', 62, 71, 81, 75, 66, 74, 74, 'silver', 'right', 'Incisive Pass', 33, 6, 15, 2, 'approved'),
   ('matt-fauzy', 'Matt Fauzy', null, 7, 'RB', 75, 52, 67, 66, 76, 79, 73, 'silver', 'right', 'Acrobatic', 27, 2, 6, 2, 'approved'),
-  ('riduwan', 'Riduwan', null, 10, 'LW', 87, 73, 70, 85, 30, 58, 78, 'gold', 'left', 'Technical', 25, 12, 9, 3, 'approved'),
-  ('adib-bo', 'Adib', 'Bo', 77, 'CM', 74, 72, 80, 90, 64, 71, 78, 'gold', 'right', 'Technical', 32, 7, 14, 3, 'approved'),
-  ('arif', 'Arif', null, 10, 'ST', 90, 95, 76, 87, 38, 86, 91, 'og', 'right', 'Clinical Finisher', 39, 42, 11, 10, 'approved')
+  ('riduwan', 'Riduwan', null, 10, 'LW', 87, 73, 70, 85, 30, 58, 78, 'gold', 'left', 'Technical', 25, 12, 9, 3, 'approved')
 on conflict (slug) do update set
   name = excluded.name,
   nickname = excluded.nickname,

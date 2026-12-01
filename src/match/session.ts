@@ -11,6 +11,8 @@ export type VisualSpeed = 1 | 2 | 4
 
 export interface CommentaryLine {
     id: number
+    /** Match time of the event (s), to keep overlays tied to the action being shown. */
+    t: number
     clock: string
     text: string
     type: MatchEvent['type']
@@ -25,6 +27,8 @@ export interface SessionView {
     mode: HighlightMode
     speed: VisualSpeed
     clock: string
+    /** Match time (s): the playback position (keeps running between highlights), or the replay position during a replay. */
+    time: number
     period: 1 | 2
     score: { home: number; away: number }
     highlight: HighlightWindow | null
@@ -285,7 +289,7 @@ export class MatchSession {
                 const event = revealed[index]!
                 const inWindow = this.windows.some((candidate) => event.t >= candidate.start && event.t <= candidate.end)
                 const text = describe(event, this.names, detailed && inWindow ? true : this.mode === 'full')
-                if (text) commentary.push({ id: event.id, clock: event.clock, text, type: event.type, side: event.side, playstyles: event.playstyles, playerId: event.playerId })
+                if (text) commentary.push({ id: event.id, t: event.t, clock: event.clock, text, type: event.type, side: event.side, playstyles: event.playstyles, playerId: event.playerId })
             }
         }
         return {
@@ -293,6 +297,7 @@ export class MatchSession {
             paused: this.paused,
             mode: this.mode,
             speed: this.speed,
+            time: this.replay ? this.replay.t : this.playback,
             clock: this.phase === 'full-time' ? 'FT' : this.phase === 'half-time' ? 'HT' : last ? clockAt(this.playback, last.period) : "1'",
             period: last?.period ?? 1,
             score: last?.score ?? { home: 0, away: 0 },

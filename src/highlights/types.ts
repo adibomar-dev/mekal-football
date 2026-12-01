@@ -1,5 +1,4 @@
-// Renderer-independent highlight format. Coordinates are metres on a 104 × 68 pitch, origin top-left,
-// home attacks towards x = 104. Times are seconds from the start of the highlight.
+// Renderer-independent frame format. Coordinates are MatchCore metres on a 105 × 68 pitch, origin top-left.
 
 export type Side = 'home' | 'away'
 export type View = 'down' | 'up' | 'right' | 'left'
@@ -18,6 +17,8 @@ export interface TeamInfo {
     short: string
     kit: string
     goalkeeperKit: string
+    /** Main kit colour (hex), for scoreboard identity. */
+    colour?: string
 }
 
 export interface HighlightPlayer {
@@ -28,42 +29,12 @@ export interface HighlightPlayer {
     goalkeeper: boolean
 }
 
-export interface Waypoint extends Point {
-    t: number
-}
-
 export interface PlayerAction {
     playerId: string
     anim: ActionAnim
     t: number
     face?: View
     loop?: boolean
-}
-
-export type BallSegment =
-    | { kind: 'held'; t0: number; t1: number; playerId: string; hands?: boolean }
-    | { kind: 'flight'; t0: number; t1: number; from: Point; to: Point; peak: number }
-    | { kind: 'rest'; t0: number; t1: number; at: Point; height: number }
-
-export type HighlightEvent =
-    | { kind: 'commentary'; t: number; text: string }
-    | { kind: 'goal'; t: number; side: Side; playerId: string; score: { home: number; away: number } }
-    | { kind: 'save'; t: number; playerId: string }
-    | { kind: 'focus'; t: number; playerId: string; duration: number }
-
-export interface HighlightScript {
-    id: string
-    title: string
-    home: TeamInfo
-    away: TeamInfo
-    startClock: number
-    startScore: { home: number; away: number }
-    duration: number
-    players: HighlightPlayer[]
-    tracks: Record<string, Waypoint[]>
-    actions: PlayerAction[]
-    ball: BallSegment[]
-    events: HighlightEvent[]
 }
 
 export interface PlayerFrame {

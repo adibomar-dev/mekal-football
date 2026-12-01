@@ -1,6 +1,10 @@
+import type { TraitEffect } from '../../matchcore/types.js'
 import type { Position } from '../../types/player.js'
 import type { TeamTactics } from '../tactics.js'
 import type { Side, SimSideInput } from '../types.js'
+
+/** Substitution limits enforced by LiveMatch, shared with the match screen. */
+export const SUBSTITUTION_RULES = { maximum: 5, windows: 3 } as const
 
 // Coordinates are engine metres: x ∈ [0, 105] (left → right), y ∈ [0, 68] (top → bottom). Teams swap ends at half-time.
 export const PITCH_METRES = { length: 105, width: 68 }
@@ -13,6 +17,7 @@ export type EventType =
     | 'corner' | 'free_kick' | 'penalty' | 'throw_in' | 'goal_kick'
     | 'keeper_claim' | 'aerial_duel' | 'injury'
     | 'substitution' | 'tactical_change' | 'formation_change'
+    | 'trait'
 
 export interface MatchEvent {
     id: number
@@ -30,6 +35,8 @@ export interface MatchEvent {
     score: { home: number; away: number }
     chance: number | null
     playstyles: string[]
+    /** Genuine trait effect, on 'trait' events only (see matchcore TraitEffect). */
+    trait?: TraitEffect
 }
 
 export interface RosterEntry {
@@ -51,6 +58,8 @@ export interface Frame {
     ball: [number, number, number]
     owner: number
     positions: number[]
+    /** Set when this frame is not continuous with the previous one: never interpolate into it. 'ball' = only the ball was placed. */
+    cut?: 'ball' | 'all'
 }
 
 export interface PlayerLive {
@@ -60,6 +69,9 @@ export interface PlayerLive {
     yellow: number
     red: boolean
     slot: Position | null
+    /** Formation slot in squad-builder coordinates (x 0–100 left → right, y 0–100 attack → own goal); null off the pitch. */
+    slotX: number | null
+    slotY: number | null
     minutes: number
 }
 
@@ -106,7 +118,7 @@ export type LiveCommand =
     | { kind: 'tactics'; side: Side; tactics: TeamTactics }
     | { kind: 'substitute'; side: Side; outId: string; inId: string }
     | { kind: 'cancelSubstitute'; side: Side; outId: string }
-    | { kind: 'formation'; side: Side; formation: string; slots: Record<string, { position: Position; x: number }> }
+    | { kind: 'formation'; side: Side; formation: string; slots: Record<string, { position: Position; x: number; y: number }> }
     | { kind: 'takers'; side: Side; takers: Partial<Record<'penalty' | 'free_kick' | 'corner', string>> }
 
 export type CommandResult = { ok: true; message: string; effectiveAt: string } | { ok: false; message: string }

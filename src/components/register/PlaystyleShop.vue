@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { Check, Lock, Plus } from 'lucide-vue-next'
 import PlaystyleIcon from '@/components/player/PlaystyleIcon.vue'
 import { PLAYSTYLE_CATEGORIES, PLAYSTYLE_CATEGORY_LABELS, type PlaystyleCategory } from '@/constants/playstyles'
 import { RECOMMENDED_PLAYSTYLES } from '@/config/playstyleRecommendations'
@@ -9,18 +10,20 @@ import { eligiblePlaystyles, getPlaystyle, playstyleCost } from '@/utils/playerB
 import { statLabels } from '@/utils/playerRating'
 
 type Filter = 'all' | 'recommended' | 'available' | 'equipped'
+type RowState = 'equipped' | 'locked' | 'short' | 'full' | 'available'
 
 const FILTERS: { id: Filter; label: string }[] = [
     { id: 'all', label: 'All' },
-    { id: 'recommended', label: 'Recommended' },
-    { id: 'available', label: 'Available' },
+    { id: 'recommended', label: 'For you' },
+    { id: 'available', label: 'Ready' },
     { id: 'equipped', label: 'Equipped' }
 ]
 
 const props = defineProps<{ registration: Registration }>()
 
 const reg = props.registration
-const filter = ref<Filter>('recommended')
+// Start on everything so every playstyle (and why some are locked) is visible without changing filters.
+const filter = ref<Filter>('all')
 const category = ref<PlaystyleCategory | 'any'>('any')
 
 const position = computed(() => reg.draft.position ?? 'ST')
@@ -29,14 +32,15 @@ const recommended = computed(() => new Set(RECOMMENDED_PLAYSTYLES[position.value
 const eligible = computed(() => (reg.playerType.value ? eligiblePlaystyles(reg.playerType.value) : []))
 const categories = computed(() => PLAYSTYLE_CATEGORIES.filter((id) => eligible.value.some((playstyle) => playstyle.category === id)))
 const equipped = computed(() => reg.draft.playstyles.map((id) => getPlaystyle(id)).filter((playstyle) => playstyle != null))
+const emptySlots = computed(() => Math.max(0, reg.config.maximumPlaystyles - equipped.value.length))
 
 const rows = computed(() =>
     eligible.value
         .map((playstyle) => {
             const block = reg.blockFor(playstyle.id)
             const cost = playstyleCost(playstyle.id, reg.config)
-            const requirements = (Object.entries(playstyle.requires) as [Attribute, number][]).map(([key, value]) => ({ key, label: labels.value[key], value, met: reg.draft.attributes[key] >= value }))
-            const state = block === 'owned' ? 'equipped' : block === 'requirement' ? 'locked' : block === 'points' ? 'short' : block === 'limit' ? 'full' : 'available'
+            const requirements = (Object.entries(playstyle.requires) as [Attribute, number][]).map(([key, value]) => ({ key, label: labels.value[key], value, current: reg.draft.attributes[key], met: reg.draft.attributes[key] >= value }))
+            const state: RowState = block === 'owned' ? 'equipped' : block === 'requirement' ? 'locked' : block === 'points' ? 'short' : block === 'limit' ? 'full' : 'available'
             return { playstyle, cost, requirements, state, recommended: recommended.value.has(playstyle.id) }
         })
         .filter((row) => {
@@ -49,6 +53,8 @@ const rows = computed(() =>
         .sort((a, b) => Number(b.state === 'equipped') - Number(a.state === 'equipped') || Number(b.state === 'available') - Number(a.state === 'available'))
 )
 
+type Row = (typeof rows.value)[number]
+
 const counts = computed(() => ({
     all: eligible.value.length,
     recommended: eligible.value.filter((playstyle) => recommended.value.has(playstyle.id)).length,
@@ -56,16 +62,16 @@ const counts = computed(() => ({
     equipped: reg.draft.playstyles.length
 }))
 
-const STATUS: Record<string, string> = { equipped: 'Equipped', locked: 'Locked', short: 'Not enough PP', full: 'Slots full', available: '' }
-
-const statusFor = (row: (typeof rows.value)[number]) => {
-    if (row.state === 'short') return `Needs ${row.cost} PP`
-    if (row.state === 'full') return `Max ${reg.config.maximumPlaystyles} equipped`
-    return STATUS[row.state] ?? ''
+/** Why a playstyle cannot be equipped right now, from the shared build rules. */
+const reasonFor = (row: Row) => {
+    if (row.state === 'locked') return row.requirements.filter((req) => !req.met).map((req) => `Requires ${req.label} ${req.value} · Current ${req.current}`).join(' · ')
+    if (row.state === 'short') return `${row.cost} PP needed · ${reg.spend.value.remaining} PP left`
+    if (row.state === 'full') return `All ${reg.config.maximumPlaystyles} slots filled`
+    return ''
 }
 
-const toggle = (id: string, state: string) => {
-    if (state === 'available' || state === 'equipped') reg.togglePlaystyle(id)
+const toggle = (row: Row) => {
+    if (row.state === 'available' || row.state === 'equipped') reg.togglePlaystyle(row.playstyle.id)
 }
 </script>
 
@@ -73,67 +79,56 @@ const toggle = (id: string, state: string) => {
     <section class="shop" aria-labelledby="shop-title">
         <h2 id="shop-title" class="sr-only">Playstyles</h2>
 
-        <div class="shop__equipped">
-            <p class="shop__equipped-label">Equipped <span class="num">{{ reg.draft.playstyles.length }}/{{ reg.config.maximumPlaystyles }}</span></p>
-            <ul v-if="equipped.length" class="shop__equipped-list">
-                <li v-for="playstyle in equipped" :key="playstyle.id">
-                    <button type="button" class="shop__chip" :aria-label="`Remove ${playstyle.name}, refund ${playstyleCost(playstyle.id, reg.config)} PP`" @click="reg.togglePlaystyle(playstyle.id)">
-                        <PlaystyleIcon :id="playstyle.id" :size="26" :tooltip="false" />
-                        <span>{{ playstyle.name }}</span>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
-                    </button>
-                </li>
-            </ul>
-            <p v-else class="shop__muted">None yet. Raw ability is a build too.</p>
-        </div>
+        <ul class="shop__slots" aria-label="Equipped playstyles">
+            <li v-for="playstyle in equipped" :key="playstyle.id">
+                <button type="button" class="shop__slot" :title="`${playstyle.name} · tap to remove`" :aria-label="`Remove ${playstyle.name}, refund ${playstyleCost(playstyle.id, reg.config)} PP`" @click="reg.togglePlaystyle(playstyle.id)">
+                    <PlaystyleIcon :id="playstyle.id" :size="40" :tooltip="false" />
+                </button>
+            </li>
+            <li v-for="slot in emptySlots" :key="`empty-${slot}`" class="shop__slot is-empty" aria-hidden="true" />
+        </ul>
 
         <div class="shop__filters">
-            <div class="shop__tabs" role="tablist" aria-label="Filter playstyles">
-                <button v-for="item in FILTERS" :key="item.id" type="button" role="tab" :aria-selected="filter === item.id" @click="filter = item.id">
+            <div class="shop__tabs" role="group" aria-label="Show">
+                <button v-for="item in FILTERS" :key="item.id" type="button" :aria-pressed="filter === item.id" @click="filter = item.id">
                     {{ item.label }} <span class="num">{{ counts[item.id] }}</span>
                 </button>
             </div>
-            <label class="shop__category">
-                <span class="sr-only">Category</span>
-                <select v-model="category">
-                    <option value="any">All categories</option>
-                    <option v-for="id in categories" :key="id" :value="id">{{ PLAYSTYLE_CATEGORY_LABELS[id] }}</option>
-                </select>
-            </label>
+            <div v-if="categories.length > 1" class="shop__cats" role="group" aria-label="Category">
+                <button type="button" :aria-pressed="category === 'any'" @click="category = 'any'">Everything</button>
+                <button v-for="id in categories" :key="id" type="button" :aria-pressed="category === id" @click="category = id">{{ PLAYSTYLE_CATEGORY_LABELS[id] }}</button>
+            </div>
         </div>
 
         <ul class="shop__list">
-            <li v-for="row in rows" :key="row.playstyle.id">
+            <li v-for="row in rows" :key="row.playstyle.id" class="shop__row" :class="`is-${row.state}`">
+                <PlaystyleIcon class="shop__icon" :id="row.playstyle.id" :size="44" :tooltip="false" />
+                <div class="shop__body">
+                    <p class="shop__name">
+                        {{ row.playstyle.name }}
+                        <span v-if="row.recommended && filter !== 'recommended'" class="shop__tag">For you</span>
+                    </p>
+                    <p class="shop__text">{{ row.playstyle.description }}</p>
+                    <p v-if="reasonFor(row)" class="shop__reason" :class="`is-${row.state}`">{{ reasonFor(row) }}</p>
+                    <p v-else-if="row.requirements.length" class="shop__reqs">
+                        <span v-for="req in row.requirements" :key="req.key">{{ req.label }} {{ req.value }}</span>
+                    </p>
+                </div>
+                <span class="shop__price num">{{ row.cost }}<small>PP</small></span>
                 <button
-                    class="shop__row"
-                    :class="`is-${row.state}`"
+                    class="shop__toggle"
                     type="button"
+                    :disabled="row.state !== 'available' && row.state !== 'equipped'"
                     :aria-pressed="row.state === 'equipped'"
-                    :aria-disabled="row.state !== 'available' && row.state !== 'equipped'"
-                    :aria-label="`${row.playstyle.name}, ${row.cost} PP. ${row.playstyle.description} ${row.state === 'equipped' ? 'Equipped. Select to remove and refund.' : statusFor(row)}`"
-                    @click="toggle(row.playstyle.id, row.state)"
+                    :aria-label="`${row.state === 'equipped' ? 'Remove' : 'Add'} ${row.playstyle.name}, ${row.cost} PP${reasonFor(row) ? `. ${reasonFor(row)}` : ''}`"
+                    @click="toggle(row)"
                 >
-                    <PlaystyleIcon :id="row.playstyle.id" :size="40" :tooltip="false" />
-                    <span class="shop__body">
-                        <span class="shop__name">{{ row.playstyle.name }}<span v-if="row.recommended && filter !== 'recommended'" class="shop__tag">Recommended</span></span>
-                        <span class="shop__text">{{ row.playstyle.description }}</span>
-                        <span class="shop__reqs">
-                            <span v-for="req in row.requirements" :key="req.key" :class="{ 'is-met': req.met }">{{ req.label }} {{ req.value }}</span>
-                            <span v-if="statusFor(row) && row.state !== 'equipped'" class="shop__status">{{ statusFor(row) }}</span>
-                        </span>
-                    </span>
-                    <span class="shop__price">
-                        <span class="num">{{ row.state === 'equipped' ? `+${row.cost}` : row.cost }}</span>
-                        <small>{{ row.state === 'equipped' ? 'refund' : 'PP' }}</small>
-                    </span>
-                    <span class="shop__mark" aria-hidden="true">
-                        <svg v-if="row.state === 'equipped'" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-                        <svg v-else-if="row.state === 'locked'" viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="1.5" /><path d="M9 11V8a3 3 0 0 1 6 0v3" /></svg>
-                        <svg v-else-if="row.state === 'available'" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12" /></svg>
-                    </span>
+                    <Check v-if="row.state === 'equipped'" :size="18" :stroke-width="3" aria-hidden="true" />
+                    <Lock v-else-if="row.state === 'locked'" :size="16" aria-hidden="true" />
+                    <Plus v-else :size="18" :stroke-width="2.5" aria-hidden="true" />
                 </button>
             </li>
-            <li v-if="!rows.length" class="shop__muted shop__empty">{{ filter === 'equipped' ? 'Nothing equipped yet.' : filter === 'available' ? 'Nothing you can afford or unlock right now. Raise attributes or free up PP.' : 'No playstyles here.' }}</li>
+            <li v-if="!rows.length" class="shop__empty">{{ filter === 'equipped' ? 'Nothing equipped yet.' : 'Nothing here yet.' }}</li>
         </ul>
     </section>
 </template>
@@ -141,166 +136,127 @@ const toggle = (id: string, state: string) => {
 <style scoped>
 .shop {
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-4);
 }
 
-.shop__equipped {
+.shop__slots {
     display: grid;
+    grid-template-columns: repeat(6, minmax(0, 52px));
     gap: var(--space-2);
-    padding-bottom: var(--space-3);
-    border-bottom: 1px solid var(--c-line);
-}
-
-.shop__equipped-label {
-    font-size: var(--fs-small);
-    font-weight: 650;
-    color: var(--c-text-muted);
-}
-
-.shop__equipped-label .num {
-    color: var(--c-text);
-}
-
-.shop__equipped-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
     list-style: none;
 }
 
-.shop__chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 2px 8px 2px 4px;
-    border: 1px solid var(--c-line);
-    border-radius: 6px;
-    background: none;
-    color: var(--c-text);
-    font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 600;
+.shop__slot {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--c-surface-raised);
     cursor: pointer;
 }
 
-.shop__chip:hover {
-    border-color: var(--c-line-strong);
+.shop__slot:hover {
+    background: var(--c-surface);
 }
 
-.shop__chip svg {
-    width: 14px;
-    fill: none;
-    stroke: var(--c-text-muted);
-    stroke-width: 2;
-    stroke-linecap: round;
-}
-
-.shop__chip:focus-visible,
-.shop__tabs button:focus-visible,
-.shop__row:focus-visible {
-    outline: 2px solid var(--c-accent);
-    outline-offset: 2px;
+.shop__slot.is-empty {
+    background: var(--c-surface-sunken);
+    cursor: default;
 }
 
 .shop__filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
-    border-bottom: 1px solid var(--c-line);
+    display: grid;
+    gap: var(--space-2);
 }
 
-.shop__tabs {
+.shop__tabs,
+.shop__cats {
     display: flex;
-    gap: var(--space-4);
+    gap: 4px;
     overflow-x: auto;
     scrollbar-width: none;
 }
 
-.shop__tabs button {
+.shop__tabs button,
+.shop__cats button {
     flex: none;
-    min-height: 38px;
-    margin-bottom: -1px;
-    padding: 0;
+    min-height: 34px;
+    padding: 0 12px;
     border: 0;
-    border-bottom: 2px solid transparent;
+    border-radius: var(--radius-pill);
     background: none;
     color: var(--c-text-muted);
     font: inherit;
-    font-size: var(--fs-small);
+    font-size: 0.8125rem;
     font-weight: 650;
     cursor: pointer;
 }
 
-.shop__tabs button .num {
-    font-size: 0.75rem;
-    color: var(--c-text-faint);
-}
-
-.shop__tabs button[aria-selected='true'] {
-    border-bottom-color: var(--c-accent);
+.shop__tabs button:hover,
+.shop__cats button:hover {
     color: var(--c-text);
 }
 
-.shop__category {
-    padding-bottom: 6px;
+.shop__tabs button[aria-pressed='true'] {
+    background: var(--c-text);
+    color: var(--c-canvas);
 }
 
-.shop__category select {
-    min-height: 32px;
-    padding: 0 22px 0 8px;
-    border: 1px solid var(--c-line);
-    border-radius: 6px;
-    background:
-        linear-gradient(45deg, transparent 50%, var(--c-text-muted) 50%) right 11px center / 5px 5px no-repeat,
-        linear-gradient(-45deg, transparent 50%, var(--c-text-muted) 50%) right 6px center / 5px 5px no-repeat,
-        transparent;
-    color: var(--c-text-muted);
-    font: inherit;
+.shop__tabs .num {
+    margin-left: 2px;
     font-size: 0.75rem;
-    font-weight: 650;
-    appearance: none;
+    opacity: 0.7;
+}
+
+.shop__cats button {
+    min-height: 30px;
+    font-size: 0.75rem;
+}
+
+.shop__cats button[aria-pressed='true'] {
+    background: var(--c-surface-raised);
+    color: var(--c-text);
 }
 
 .shop__list {
     display: grid;
+    margin: 0;
+    padding: 0;
     list-style: none;
 }
 
 .shop__row {
     display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) auto 20px;
+    grid-template-columns: 44px minmax(0, 1fr) auto 40px;
     align-items: center;
     gap: var(--space-3);
-    width: 100%;
-    padding: var(--space-2) var(--space-1);
-    border: 0;
-    border-bottom: 1px solid var(--c-line);
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
+    padding: var(--space-3) var(--space-2);
+    border-radius: var(--radius-sm);
 }
 
-.shop__row:hover {
-    background: rgb(248 250 252 / 0.03);
+.shop__row + .shop__row {
+    box-shadow: 0 -1px 0 var(--c-line);
 }
 
-.shop__row[aria-disabled='true'] {
-    cursor: default;
+.shop__row.is-equipped {
+    background: var(--c-accent-soft);
+    box-shadow: none;
 }
 
-.shop__row[aria-disabled='true']:hover {
-    background: none;
+.shop__row.is-equipped + .shop__row {
+    box-shadow: none;
 }
 
-.shop__row.is-locked :deep(.playstyle),
-.shop__row.is-short :deep(.playstyle),
-.shop__row.is-full :deep(.playstyle) {
-    opacity: 0.45;
+.shop__row.is-locked .shop__icon,
+.shop__row.is-short .shop__icon,
+.shop__row.is-full .shop__icon {
+    opacity: 0.5;
+    filter: grayscale(0.7);
 }
 
 .shop__body {
@@ -310,27 +266,20 @@ const toggle = (id: string, state: string) => {
 }
 
 .shop__name {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     font-weight: 700;
 }
 
-.shop__row.is-locked .shop__name,
-.shop__row.is-short .shop__name,
-.shop__row.is-full .shop__name {
-    color: var(--c-text-muted);
-}
-
 .shop__tag {
+    margin-left: 6px;
     font-size: 0.6875rem;
-    font-weight: 650;
+    font-weight: 700;
     color: var(--c-accent);
 }
 
 .shop__text {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.4;
     color: var(--c-text-muted);
 }
 
@@ -338,62 +287,102 @@ const toggle = (id: string, state: string) => {
     display: flex;
     flex-wrap: wrap;
     gap: 2px var(--space-3);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 700;
-    color: var(--c-danger);
+    color: var(--c-text-muted);
 }
 
-.shop__reqs .is-met {
-    color: var(--fit-good);
+.shop__reason {
+    font-size: 0.75rem;
+    font-weight: 650;
+    color: var(--c-text-muted);
 }
 
-.shop__status {
-    color: var(--c-text-faint);
+.shop__reason.is-locked {
+    color: #fca5a5;
+}
+
+.shop__reason.is-short {
+    color: var(--fit-poor);
 }
 
 .shop__price {
-    display: grid;
-    justify-items: end;
-    line-height: 1.1;
-}
-
-.shop__price .num {
     font-size: 1rem;
     font-weight: 800;
-}
-
-.shop__row.is-equipped .shop__price .num {
-    color: var(--fit-good);
-}
-
-.shop__row.is-short .shop__price .num {
-    color: var(--c-danger);
+    white-space: nowrap;
 }
 
 .shop__price small {
+    margin-left: 2px;
     font-size: 0.6875rem;
+    font-weight: 650;
+    color: var(--c-text-muted);
+}
+
+.shop__row.is-short .shop__price {
+    color: var(--fit-poor);
+}
+
+.shop__toggle {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--c-surface-raised);
+    color: var(--c-text);
+    cursor: pointer;
+}
+
+.shop__row.is-available .shop__toggle:hover {
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+}
+
+.shop__row.is-equipped .shop__toggle {
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+}
+
+.shop__toggle:disabled {
+    background: none;
     color: var(--c-text-faint);
+    cursor: default;
 }
 
-.shop__mark svg {
-    width: 18px;
-    fill: none;
-    stroke: var(--c-text-muted);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.shop__row.is-equipped .shop__mark svg {
-    stroke: var(--c-accent);
-}
-
-.shop__muted {
-    font-size: var(--fs-small);
-    color: var(--c-text-faint);
+.shop__toggle:focus-visible,
+.shop__slot:focus-visible,
+.shop__tabs button:focus-visible,
+.shop__cats button:focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
 }
 
 .shop__empty {
     padding-block: var(--space-4);
+    font-size: var(--fs-small);
+    color: var(--c-text-muted);
+}
+
+@media (max-width: 480px) {
+    .shop__row {
+        grid-template-columns: 40px minmax(0, 1fr) 40px;
+        padding-inline: 0;
+    }
+
+    .shop__row.is-equipped {
+        padding-inline: var(--space-2);
+    }
+
+    .shop__price {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    .shop__toggle {
+        grid-column: 3;
+        grid-row: 1 / span 2;
+    }
 }
 </style>

@@ -1,12 +1,13 @@
 import { durationOf, rowFor, type CharacterMetadata } from './metadata.js'
+import { PRESENTATION } from './presentation.js'
 import type { AnimName, PlayerAction, View } from './types.js'
-
-const IDLE_SPEED = 0.35
-const RUN_SPEED = 3.2
 
 export interface AnimationInput {
     t: number
+    /** Rendered world-space speed. m/s */
     speed: number
+    /** Cumulative distance this player has run, for stride-locked leg frames. m */
+    travelled: number
     view: View
     goalkeeper: boolean
     action: PlayerAction | null
@@ -30,22 +31,29 @@ const frameAt = (ms: number[], elapsed: number, loop: boolean) => {
     return ms.length - 1
 }
 
-// Chooses the active animation and frame for a player from time alone, so replays and speed changes stay in sync.
-export const createAnimator = (metadata: CharacterMetadata) => {
+// Chooses the active animation and frame for a player from time and distance alone, so replays and speed changes stay in sync.
+// Walk and run frames advance with distance covered (one cycle per stride), so feet never slide or run in place:
+// a faster player shows the same stride but covers it in less time.
+export const createAnimator = (metadata: CharacterMetadata, config = PRESENTATION.locomotion) => {
     const actionLength = (action: PlayerAction, view: View) => durationOf(rowFor(metadata, action.anim, view))
 
     const isActive = (action: PlayerAction, t: number, view: View) => t >= action.t && (action.loop || t < action.t + actionLength(action, view) + 0.12)
 
-    const resolve = ({ t, speed, view, goalkeeper, action }: AnimationInput): AnimationOutput => {
+    const resolve = ({ t, speed, travelled, view, goalkeeper, action }: AnimationInput): AnimationOutput => {
         if (action && isActive(action, t, action.face ?? view)) {
             const face = action.face ?? view
             const row = rowFor(metadata, action.anim, face)
             return { anim: action.anim, view: face, frame: row.row * metadata.columns + frameAt(row.ms, t - action.t, Boolean(action.loop)) }
         }
-        const anim: AnimName = speed < IDLE_SPEED ? (goalkeeper ? 'GKReady' : 'Idle') : speed < RUN_SPEED ? 'Walk' : 'Run'
+        if (speed < config.idleSpeed) {
+            const row = rowFor(metadata, goalkeeper ? 'GKReady' : 'Idle', view)
+            return { anim: goalkeeper ? 'GKReady' : 'Idle', view, frame: row.row * metadata.columns + frameAt(row.ms, t, true) }
+        }
+        const anim: AnimName = speed < config.runSpeed ? 'Walk' : 'Run'
         const row = rowFor(metadata, anim, view)
-        const pace = anim === 'Run' ? Math.min(1.5, Math.max(0.8, speed / 6)) : 1
-        return { anim, view, frame: row.row * metadata.columns + frameAt(row.ms, t * pace, true) }
+        const stride = anim === 'Run' ? config.runStride : config.walkStride
+        const phase = ((travelled / stride) % 1 + 1) % 1
+        return { anim, view, frame: row.row * metadata.columns + Math.min(row.frames - 1, Math.floor(phase * row.frames)) }
     }
 
     return { resolve, isActive }

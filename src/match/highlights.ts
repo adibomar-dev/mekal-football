@@ -21,10 +21,10 @@ export interface HighlightWindow {
     key: boolean
 }
 
-// Calibrated against the engine's chance-quality distribution (median ≈ 0.55 for shots that end in a save or miss).
-const BIG_SAVE = 0.66
-const BIG_MISS = 0.68
-const GOOD_CHANCE = 0.62
+// Event `chance` is MatchCore's expected-goals estimate at the moment of the shot (0–1).
+export const BIG_SAVE = 0.25
+const BIG_MISS = 0.3
+const GOOD_CHANCE = 0.15
 
 const nearGoal = (event: MatchEvent, defendingSide: 'left' | 'right') => (defendingSide === 'left' ? event.x < 14 : event.x > PITCH_METRES.length - 14)
 

@@ -2,12 +2,14 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { CURRENT_BUILD_VERSION, getBuildConfig, PHOTO_RULES } from '../src/config/playerBuild.js'
 import { validateRegistration, type ValidRegistration } from '../src/utils/playerBuild.js'
-import { adminClient, allowRequest, isTokenShape, json, openInvitation, PHOTO_BUCKET, PRIVATE_PHOTO_PREFIX, sha256 } from './_lib/server.js'
+import { adminClient, allowInvitation, allowRequest, isSubmissionKey, isTokenShape, json, openInvitation, PHOTO_BUCKET, PRIVATE_PHOTO_PREFIX, sha256 } from './_lib/server.js'
 
 const INVITATION_ERRORS: Record<string, string> = {
     invitation_invalid: 'invalid',
     invitation_revoked: 'revoked',
+    invitation_closed: 'closed',
     invitation_used: 'used',
+    invitation_full: 'full',
     invitation_expired: 'expired'
 }
 
@@ -65,6 +67,10 @@ export async function POST(request: Request) {
         const form = await request.formData()
         const token = form.get('token')
         if (!isTokenShape(token)) return json(410, { status: 'invalid' })
+        if (!(await allowInvitation(token, 'register-invite', 60, 3600))) return json(429, { error: 'This invitation is busy right now. Try again in a few minutes.' })
+
+        const submissionKey = form.get('submissionKey')
+        if (!isSubmissionKey(submissionKey)) return json(400, { error: 'The submission could not be read. Refresh the page and try again.' })
 
         let payload: unknown
         try {
@@ -77,10 +83,12 @@ export async function POST(request: Request) {
         if ('errors' in result) return json(422, { error: 'Some details need fixing.', details: result.errors })
 
         const invitation = await openInvitation(token, getBuildConfig().invitationDurationHours)
-        if (invitation.status !== 'valid') return json(410, { status: invitation.status })
+        // 'used' / 'full' may be this same submission being retried, so the database function decides (idempotency check runs first there).
+        const maybeRetry = invitation.status === 'used' || invitation.status === 'full'
+        if (invitation.status !== 'valid' && !maybeRetry) return json(410, { status: invitation.status })
 
         const photo = form.get('photo')
-        if (photo instanceof File && photo.size > 0) {
+        if (!maybeRetry && photo instanceof File && photo.size > 0) {
             const image = await processPhoto(photo)
             uploadedPath = `${PRIVATE_PHOTO_PREFIX}${randomUUID()}.webp`
             const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(uploadedPath, image, { contentType: 'image/webp', upsert: false })
@@ -90,7 +98,7 @@ export async function POST(request: Request) {
             }
         }
 
-        const { error } = await supabase.rpc('submit_player_registration', { p_token_hash: sha256(token), p_player: playerRecord(result.value, uploadedPath) })
+        const { data, error } = await supabase.rpc('register_player_submission', { p_token_hash: sha256(token), p_player: playerRecord(result.value, uploadedPath), p_submission_key: submissionKey })
         if (error) {
             const status = Object.entries(INVITATION_ERRORS).find(([code]) => error.message.includes(code))?.[1]
             if (uploadedPath) await supabase.storage.from(PHOTO_BUCKET).remove([uploadedPath])
@@ -99,8 +107,13 @@ export async function POST(request: Request) {
             throw error
         }
 
+        // A retried request (same submission key) returns the original player; drop the duplicate upload.
+        const outcome = (Array.isArray(data) ? data[0] : data) as { player_id: string; created: boolean } | undefined
+        if (outcome && !outcome.created && uploadedPath) await supabase.storage.from(PHOTO_BUCKET).remove([uploadedPath]).catch(() => undefined)
+        uploadedPath = null
+
         const { attributes, overall, rarity, playstyles, pointsRemaining, position } = result.value
-        return json(201, { ok: true, player: { overall, rarity, attributes, playstyles, pointsRemaining, position } })
+        return json(outcome?.created === false ? 200 : 201, { ok: true, kind: invitation.kind, player: { overall, rarity, attributes, playstyles, pointsRemaining, position } })
     } catch (cause) {
         if (uploadedPath) await supabase.storage.from(PHOTO_BUCKET).remove([uploadedPath]).catch(() => undefined)
         if (cause instanceof PhotoError) return json(422, { error: cause.message })

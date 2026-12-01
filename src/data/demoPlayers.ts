@@ -9,6 +9,4 @@ export const demoPlayers: DemoRow[] = [
   { slug: 'hanir-hamzah', name: 'Hanir Hamzah', nickname: null, shirt_number: 7, position: 'CM', pac: 62, sho: 71, pas: 81, dri: 75, def: 66, phy: 74, rarity: 'silver', preferred_foot: 'right', playstyle: 'Incisive Pass', apps: 33, goals: 6, assists: 15, motm: 2 },
   { slug: 'matt-fauzy', name: 'Matt Fauzy', nickname: null, shirt_number: 7, position: 'RB', pac: 75, sho: 52, pas: 67, dri: 66, def: 76, phy: 79, rarity: 'silver', preferred_foot: 'right', playstyle: 'Acrobatic', apps: 27, goals: 2, assists: 6, motm: 2 },
   { slug: 'riduwan', name: 'Riduwan', nickname: null, shirt_number: 10, position: 'LW', pac: 87, sho: 73, pas: 70, dri: 85, def: 30, phy: 58, rarity: 'gold', preferred_foot: 'left', playstyle: 'Technical', apps: 25, goals: 12, assists: 9, motm: 3 },
-  { slug: 'adib-bo', name: 'Adib', nickname: 'Bo', shirt_number: 77, position: 'CM', pac: 74, sho: 72, pas: 80, dri: 90, def: 64, phy: 71, rarity: 'gold', preferred_foot: 'right', playstyle: 'Technical', apps: 32, goals: 7, assists: 14, motm: 3 },
-  { slug: 'arif', name: 'Arif', nickname: null, shirt_number: 10, position: 'ST', pac: 90, sho: 95, pas: 76, dri: 87, def: 38, phy: 86, rarity: 'og', preferred_foot: 'right', playstyle: 'Clinical Finisher', apps: 39, goals: 42, assists: 11, motm: 10 }
 ]

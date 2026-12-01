@@ -1,4 +1,4 @@
-import { CURRENT_BUILD_VERSION, getBuildConfig, type PlayerBuildConfig } from '../config/playerBuild.js'
+import { CURRENT_BUILD_VERSION, getBuildConfig, NAME_LIMITS, type PlayerBuildConfig } from '../config/playerBuild.js'
 import { PLAYSTYLES, type Playstyle, type PlaystyleId } from '../constants/playstyles.js'
 import { MALAYSIAN_STATES, type StateId } from '../constants/malaysian-states.js'
 import { ATTRIBUTES, POSITIONS, type Attribute, type Attributes, type Position, type PreferredFoot, type Rarity } from '../types/player.js'
@@ -156,10 +156,10 @@ export const validateRegistration = (raw: unknown, version: number = CURRENT_BUI
     const config = getBuildConfig(version)
     const input = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<RegistrationInput>
 
-    const fullName = sanitizeText(input.fullName, 80)
-    const displayName = sanitizeText(input.displayName, 20)
-    if (fullName.length < 2) errors.push('Full name must be at least 2 characters.')
-    if (displayName.length < 2) errors.push('Card name must be at least 2 characters.')
+    const fullName = sanitizeText(input.fullName, NAME_LIMITS.fullName)
+    const displayName = sanitizeText(input.displayName, NAME_LIMITS.displayName)
+    if (fullName.length < NAME_LIMITS.minimum) errors.push(`Full name must be at least ${NAME_LIMITS.minimum} characters.`)
+    if (displayName.length < NAME_LIMITS.minimum) errors.push(`Card name must be at least ${NAME_LIMITS.minimum} characters.`)
 
     const stateOfOrigin = typeof input.stateOfOrigin === 'string' && stateIds.has(input.stateOfOrigin) ? (input.stateOfOrigin as StateId) : null
     if (!stateOfOrigin) errors.push('Choose a valid state or federal territory.')

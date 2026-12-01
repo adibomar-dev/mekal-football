@@ -4,12 +4,14 @@ import { ATTRIBUTES, type Player } from '@/types/player'
 import { statLabels } from '@/utils/playerRating'
 import { useHoloTilt } from '@/composables/useHoloTilt'
 import { CARD_CLIP_TRANSFORM, CARD_FRAME_MASK, CARD_INNER_TRANSFORM, CARD_PATH, CARD_VIEWBOX } from './cardShape'
+import { CARD_PORTRAIT, PORTRAIT_OUTPUT, type NormalizedRect } from '@/utils/portraitFrame'
 import crest from '@/assets/mekal-crest.png'
 import placeholder from '@/assets/cards/player-placeholder.webp'
 
 export type CardVariant = 'compact' | 'full' | 'export' | 'mini'
 
-const props = withDefaults(defineProps<{ player: Player; variant?: CardVariant; interactive?: boolean; locked?: boolean; holo?: boolean; captain?: boolean; label?: string; overall?: number }>(), { variant: 'full', interactive: false, locked: false, holo: true, captain: false, label: undefined, overall: undefined })
+/** portraitFrame: live preview of an unsaved portrait, placed exactly as the photo editor will save it. */
+const props = withDefaults(defineProps<{ player: Player; variant?: CardVariant; interactive?: boolean; locked?: boolean; holo?: boolean; captain?: boolean; label?: string; overall?: number; portraitFrame?: NormalizedRect | null }>(), { variant: 'full', interactive: false, locked: false, holo: true, captain: false, label: undefined, overall: undefined, portraitFrame: null })
 
 const root = ref<HTMLElement | null>(null)
 const photoFailed = ref(false)
@@ -34,6 +36,18 @@ const displayName = computed(() => props.label ?? props.player.name)
 const nameScale = computed(() => Math.min(1, 10 / Math.max(displayName.value.length, 1)))
 const pointerHandlers = computed(() => (props.holo && props.variant !== 'mini' ? holoHandlers : {}))
 const surfaceStyle = computed(() => ({ '--card-clip': `url(#${clipId})`, '--card-frame-mask': CARD_FRAME_MASK, '--name-scale': nameScale.value }))
+const framed = computed(() => Boolean(props.portraitFrame && !props.locked && props.player.avatarUrl && !photoFailed.value))
+
+// One portrait geometry for every card and for the photo editor (see utils/portraitFrame).
+const portraitStyle = computed(() => {
+    const box = CARD_PORTRAIT.boxes[props.variant === 'mini' ? 'mini' : 'full']
+    return { top: `${box.top * 100}%`, right: `${box.right * 100}%`, bottom: `${box.bottom * 100}%`, left: `${box.left * 100}%`, '--portrait-zoom': CARD_PORTRAIT.zoom, '--portrait-ratio': `${PORTRAIT_OUTPUT.width} / ${PORTRAIT_OUTPUT.height}` }
+})
+
+const frameStyle = computed(() => {
+    const frame = props.portraitFrame
+    return frame ? { left: `${frame.x * 100}%`, top: `${frame.y * 100}%`, width: `${frame.width * 100}%`, height: `${frame.height * 100}%` } : {}
+})
 
 const attributes = computed(() => {
     const labels = statLabels(props.player.position)
@@ -85,8 +99,12 @@ defineExpose({ el: root })
                 </svg>
                 <div class="card__halftone" />
                 <img class="card__watermark" :src="crest" alt="" width="437" height="457" />
-                <div class="card__portrait">
+                <div class="card__portrait" :style="portraitStyle">
+                    <div v-if="framed" class="card__canvas">
+                        <img class="card__framed" :src="player.avatarUrl!" :style="frameStyle" alt="" draggable="false" @error="onPhotoError" />
+                    </div>
                     <img
+                        v-else
                         :key="portraitSrc"
                         :src="portraitSrc"
                         :class="{ 'is-placeholder': usesPlaceholder, 'is-locked': locked }"
@@ -272,17 +290,14 @@ defineExpose({ el: root })
 
 .card__portrait {
     position: absolute;
-    top: 13%;
-    left: 13%;
-    right: 5%;
-    bottom: 30.5%;
     overflow: hidden;
     translate: calc(var(--holo-px, 0) * 0.3em) calc(var(--holo-py, 0) * 0.22em);
     mask-image: linear-gradient(to bottom, #000 80%, transparent 99%);
     -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent 99%);
 }
 
-.card__portrait img {
+.card__portrait > img,
+.card__canvas {
     position: absolute;
     top: 0;
     left: 50%;
@@ -290,6 +305,19 @@ defineExpose({ el: root })
     max-width: none;
     height: calc(100% * var(--portrait-zoom, 1.85));
     translate: -50% 0;
+}
+
+/* Stands in for the saved portrait image while editing: same size and anchor, so the preview is exact. */
+.card__canvas {
+    aspect-ratio: var(--portrait-ratio, 4 / 5);
+    overflow: hidden;
+}
+
+.card__framed {
+    position: absolute;
+    max-width: none;
+    user-select: none;
+    pointer-events: none;
 }
 
 .card__portrait img.is-locked {
@@ -319,6 +347,8 @@ defineExpose({ el: root })
     display: grid;
     justify-items: start;
     line-height: 1;
+    /* Keeps the rating readable over bright, uploaded photos. */
+    text-shadow: 0 1px 0.25em rgb(0 0 0 / 0.55);
 }
 
 .card__ovr {
@@ -366,6 +396,7 @@ defineExpose({ el: root })
 }
 
 .card__number {
+    text-shadow: 0 1px 0.25em rgb(0 0 0 / 0.55);
     font-size: 1.5em;
     font-style: italic;
     font-stretch: 80%;
@@ -555,13 +586,6 @@ defineExpose({ el: root })
 .card--mini .card__position {
     font-size: max(0.85em, 8px);
     letter-spacing: 0.04em;
-}
-
-.card--mini .card__portrait {
-    top: 14%;
-    left: 16%;
-    right: 4%;
-    bottom: 22%;
 }
 
 .card--mini .card__nameplate {

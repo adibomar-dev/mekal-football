@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import PlaystyleIcon from '@/components/player/PlaystyleIcon.vue'
+import { BIG_SAVE } from '@/match/highlights'
 import type { MatchRecord } from '@/match/history'
 import { playstyleReport } from '@/match/playstyleReport'
 import { renderShareCard, shareCaption } from '@/match/shareCard'
@@ -23,7 +24,7 @@ const verdict = computed(() => {
     return home > away ? 'Mekal FC win' : home < away ? `${props.record.opponent.name} win` : 'Draw'
 })
 const goals = computed(() => props.record.events.filter((event) => event.type === 'goal'))
-const moments = computed(() => props.record.events.filter((event) => ['goal', 'red_card', 'penalty'].includes(event.type) || (event.type === 'save' && (event.chance ?? 0) >= 0.66)))
+const moments = computed(() => props.record.events.filter((event) => ['goal', 'red_card', 'penalty'].includes(event.type) || (event.type === 'save' && (event.chance ?? 0) >= BIG_SAVE)))
 const accuracy = (made: number, total: number) => (total ? Math.round((made / total) * 100) : 0)
 
 const keyStats = computed(() => {
