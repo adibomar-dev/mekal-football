@@ -1,0 +1,121 @@
+:root {
+  color-scheme: dark;
+
+  --c-canvas: #090b0e;
+  --c-surface: #12161d;
+  --c-surface-raised: #181d26;
+  --c-surface-sunken: #0d1015;
+  --c-glass: rgb(18 22 29 / 0.72);
+  --c-text: #f8fafc;
+  --c-text-muted: #94a3b8;
+  --c-text-faint: #5b6678;
+  --c-line: rgb(148 163 184 / 0.14);
+  --c-line-strong: rgb(148 163 184 / 0.28);
+  --c-accent: #f5a30b;
+  --c-accent-soft: rgb(245 163 11 / 0.14);
+  --c-on-accent: #090b0e;
+  --c-pitch: #10b981;
+  --c-pitch-soft: rgb(16 185 129 / 0.15);
+  --c-danger: #f87171;
+
+  --fit-good: #34d399;
+  --fit-close: #a3e635;
+  --fit-okay: #f5a30b;
+  --fit-poor: #f97316;
+  --fit-bad: #ef4444;
+
+  --rarity-bronze-from: #3a2a1c;
+  --rarity-bronze-to: #1a130d;
+  --rarity-bronze-ink: #e3b48a;
+  --rarity-silver-from: #3b4250;
+  --rarity-silver-to: #161a21;
+  --rarity-silver-ink: #dfe5ee;
+  --rarity-gold-from: #4a3510;
+  --rarity-gold-to: #17120a;
+  --rarity-gold-ink: #ffc65a;
+  --rarity-special-from: #0f3b33;
+  --rarity-special-to: #0a1416;
+  --rarity-special-ink: #5cf0b8;
+  --rarity-og-from: #26262b;
+  --rarity-og-to: #050506;
+  --rarity-og-ink: #f5a30b;
+
+  --rarity-bronze-deep: #0f0a06;
+  --rarity-bronze-shard: #c98552;
+  --rarity-bronze-metal-dark: #4a2e1a;
+  --rarity-bronze-metal-mid: #a8693d;
+  --rarity-bronze-metal-light: #f6c897;
+  --rarity-bronze-foil: 0.22;
+  --rarity-silver-deep: #0b0d11;
+  --rarity-silver-shard: #b9c6d8;
+  --rarity-silver-metal-dark: #3f4754;
+  --rarity-silver-metal-mid: #9aa6b8;
+  --rarity-silver-metal-light: #f4f7fb;
+  --rarity-silver-foil: 0.32;
+  --rarity-gold-deep: #0d0904;
+  --rarity-gold-shard: #f2b43a;
+  --rarity-gold-metal-dark: #5e420f;
+  --rarity-gold-metal-mid: #c8902a;
+  --rarity-gold-metal-light: #ffe7a6;
+  --rarity-gold-foil: 0.5;
+  --rarity-special-deep: #021009;
+  --rarity-special-shard: #1fd394;
+  --rarity-special-metal-dark: #0a3a2c;
+  --rarity-special-metal-mid: #1fae7e;
+  --rarity-special-metal-light: #9dffda;
+  --rarity-special-foil: 0.8;
+  --rarity-og-deep: #020203;
+  --rarity-og-shard: #e08a0a;
+  --rarity-og-metal-dark: #0b0b0d;
+  --rarity-og-metal-mid: #4a4a52;
+  --rarity-og-metal-light: #ffb733;
+  --rarity-og-foil: 1;
+
+  --font-family: 'Archivo Variable', 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display-stretch: 68%;
+  --font-display-weight: 820;
+  --font-body-stretch: 100%;
+
+  --fs-display: clamp(2.75rem, 1.6rem + 5.2vw, 5.75rem);
+  --fs-h1: clamp(2.25rem, 1.6rem + 2.8vw, 3.75rem);
+  --fs-h2: clamp(1.75rem, 1.35rem + 1.7vw, 2.75rem);
+  --fs-h3: 1.375rem;
+  --fs-lead: 1.125rem;
+  --fs-body: 0.9375rem;
+  --fs-small: 0.8125rem;
+  --fs-label: 0.6875rem;
+
+  --lh-display: 0.92;
+  --lh-heading: 1;
+  --lh-body: 1.6;
+  --tracking-display: -0.01em;
+  --tracking-label: 0.14em;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 72px;
+  --space-9: 112px;
+
+  --container: 1240px;
+  --gutter: clamp(16px, 4vw, 32px);
+  --section-gap: clamp(72px, 9vw, 128px);
+
+  --blur-glass: 14px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-med: 320ms;
+
+  --card-width: 260px;
+  --card-ratio: 0.68;
+}

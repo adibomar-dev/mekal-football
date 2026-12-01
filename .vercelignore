@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.claude
+.vercel
+dist
+node_modules
+tests
+supabase
+scripts
+/*.png
+/*.webp
+/*.mp4
+README.md
+reports

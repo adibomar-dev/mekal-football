@@ -1,0 +1,20 @@
+{
+    "Stadium_Horizontal_2656x2000.png": {
+        "size": [
+            2656,
+            2000
+        ],
+        "pitch_lines": [
+            288,
+            352,
+            2368,
+            1712
+        ],
+        "center": [
+            1328,
+            1032
+        ],
+        "goal_lines": "left/right",
+        "scale": "20 px = 1 m"
+    }
+}

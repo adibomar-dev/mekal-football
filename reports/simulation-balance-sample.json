@@ -1,0 +1,401 @@
+{
+  "generatedAt": "2026-11-30T13:37:53.316Z",
+  "matchesPerScenario": 28,
+  "mekalXi": [
+    {
+      "name": "Guest GK",
+      "slotPosition": "GK",
+      "guest": true
+    },
+    {
+      "name": "Guest LB",
+      "slotPosition": "LB",
+      "guest": true
+    },
+    {
+      "name": "Matt Fauzy",
+      "slotPosition": "CB",
+      "guest": false
+    },
+    {
+      "name": "Guest CB",
+      "slotPosition": "CB",
+      "guest": true
+    },
+    {
+      "name": "Guest RB",
+      "slotPosition": "RB",
+      "guest": true
+    },
+    {
+      "name": "Adib",
+      "slotPosition": "CM",
+      "guest": false
+    },
+    {
+      "name": "Hanir Hamzah",
+      "slotPosition": "CM",
+      "guest": false
+    },
+    {
+      "name": "Guest CM",
+      "slotPosition": "CM",
+      "guest": true
+    },
+    {
+      "name": "Arif",
+      "slotPosition": "LW",
+      "guest": false
+    },
+    {
+      "name": "Najhan",
+      "slotPosition": "ST",
+      "guest": false
+    },
+    {
+      "name": "Iman",
+      "slotPosition": "RW",
+      "guest": false
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "mekal-vs-amateur",
+      "label": "Mekal XI vs Amateur XI",
+      "matches": 28,
+      "homeWin": 0.6428571428571429,
+      "draw": 0.2857142857142857,
+      "awayWin": 0.0714285714285714,
+      "goals": [
+        1.3571428571428572,
+        0.21428571428571427
+      ],
+      "shots": [
+        9.392857142857142,
+        2.357142857142857
+      ],
+      "onTarget": [
+        6.071428571428571,
+        1
+      ],
+      "homePossession": 57.25,
+      "fouls": 7.678571428571429,
+      "cards": 2.142857142857143,
+      "durationMs": {
+        "mean": 16668.5,
+        "max": 19897
+      },
+      "activationsPerMatch": {
+        "trickster": 25.93,
+        "close-control": 25.93,
+        "press-resistant": 25.21,
+        "ball-winner": 23.93,
+        "interceptor": 19.07,
+        "playmaker": 7.71,
+        "long-ball-specialist": 6.5,
+        "clinical-finisher": 5.68,
+        "fox-in-the-box": 4.14,
+        "pinpoint-crosser": 2.57,
+        "through-ball-specialist": 0.11
+      },
+      "linkedEventsPerMatch": {
+        "close-control:dribble": 25.93,
+        "trickster:dribble": 25.93,
+        "press-resistant:dribble": 25.21,
+        "ball-winner:interception": 19.07,
+        "interceptor:interception": 19.07,
+        "ball-winner:tackle": 4.86,
+        "clinical-finisher:goal": 1.11,
+        "fox-in-the-box:goal": 0.82
+      }
+    },
+    {
+      "id": "mekal-vs-malaysian-league",
+      "label": "Mekal XI vs Malaysian League XI",
+      "matches": 28,
+      "homeWin": 0.5,
+      "draw": 0.2857142857142857,
+      "awayWin": 0.2142857142857143,
+      "goals": [
+        1.0714285714285714,
+        0.6071428571428571
+      ],
+      "shots": [
+        8.214285714285714,
+        7.785714285714286
+      ],
+      "onTarget": [
+        6,
+        3.7142857142857144
+      ],
+      "homePossession": 50.285714285714285,
+      "fouls": 13.392857142857142,
+      "cards": 4.25,
+      "durationMs": {
+        "mean": 16470.35714285714,
+        "max": 19154
+      },
+      "activationsPerMatch": {
+        "ball-winner": 63.43,
+        "press-resistant": 48.5,
+        "interceptor": 34.14,
+        "playmaker": 24.25,
+        "trickster": 20.54,
+        "close-control": 20.54,
+        "clinical-finisher": 4.89,
+        "fox-in-the-box": 3.89,
+        "long-ball-specialist": 2.82,
+        "pinpoint-crosser": 1.57
+      },
+      "linkedEventsPerMatch": {
+        "ball-winner:interception": 50.75,
+        "press-resistant:dribble": 48.5,
+        "interceptor:interception": 34.14,
+        "close-control:dribble": 20.54,
+        "trickster:dribble": 20.54,
+        "ball-winner:tackle": 12.68,
+        "clinical-finisher:goal": 0.68,
+        "fox-in-the-box:goal": 0.5
+      }
+    },
+    {
+      "id": "mekal-vs-asian-all-stars",
+      "label": "Mekal XI vs Asian All-Stars",
+      "matches": 28,
+      "homeWin": 0.21428571428571427,
+      "draw": 0.42857142857142855,
+      "awayWin": 0.35714285714285715,
+      "goals": [
+        0.7142857142857143,
+        0.9285714285714286
+      ],
+      "shots": [
+        4.285714285714286,
+        11.714285714285714
+      ],
+      "onTarget": [
+        2.7857142857142856,
+        6.892857142857143
+      ],
+      "homePossession": 57.92857142857143,
+      "fouls": 12.357142857142858,
+      "cards": 3.607142857142857,
+      "durationMs": {
+        "mean": 13680.5,
+        "max": 15469
+      },
+      "activationsPerMatch": {
+        "interceptor": 64.5,
+        "ball-winner": 54.32,
+        "press-resistant": 34.54,
+        "trickster": 25.25,
+        "close-control": 25.25,
+        "playmaker": 6.36,
+        "clinical-finisher": 3.29,
+        "quick-reflexes": 2.04,
+        "fox-in-the-box": 2,
+        "long-ball-specialist": 1.79,
+        "pinpoint-crosser": 0.96,
+        "through-ball-specialist": 0.32
+      },
+      "linkedEventsPerMatch": {
+        "interceptor:interception": 64.5,
+        "ball-winner:interception": 48.5,
+        "press-resistant:dribble": 34.54,
+        "close-control:dribble": 25.25,
+        "trickster:dribble": 25.25,
+        "ball-winner:tackle": 5.82,
+        "quick-reflexes:save": 2.04,
+        "clinical-finisher:goal": 0.57,
+        "fox-in-the-box:goal": 0.39
+      }
+    },
+    {
+      "id": "mekal-vs-european-elite",
+      "label": "Mekal XI vs European Elite XI",
+      "matches": 28,
+      "homeWin": 0.17857142857142858,
+      "draw": 0.42857142857142855,
+      "awayWin": 0.39285714285714285,
+      "goals": [
+        0.5714285714285714,
+        0.8571428571428571
+      ],
+      "shots": [
+        5.607142857142857,
+        9.678571428571429
+      ],
+      "onTarget": [
+        3.9642857142857144,
+        5.357142857142857
+      ],
+      "homePossession": 45.42857142857143,
+      "fouls": 11.535714285714286,
+      "cards": 3.6785714285714284,
+      "durationMs": {
+        "mean": 13348.32142857143,
+        "max": 17494
+      },
+      "activationsPerMatch": {
+        "press-resistant": 124.5,
+        "ball-winner": 73.46,
+        "trickster": 50.96,
+        "interceptor": 29.57,
+        "close-control": 20.82,
+        "clinical-finisher": 5.18,
+        "playmaker": 3.68,
+        "long-ball-specialist": 3.68,
+        "fox-in-the-box": 2.86,
+        "pinpoint-crosser": 1.11,
+        "through-ball-specialist": 0.5
+      },
+      "linkedEventsPerMatch": {
+        "press-resistant:dribble": 124.5,
+        "ball-winner:interception": 58.21,
+        "trickster:dribble": 50.96,
+        "interceptor:interception": 29.57,
+        "close-control:dribble": 20.82,
+        "ball-winner:tackle": 15.25,
+        "clinical-finisher:goal": 0.43,
+        "fox-in-the-box:goal": 0.18
+      }
+    },
+    {
+      "id": "mekal-vs-world",
+      "label": "Mekal XI vs World XI",
+      "matches": 28,
+      "homeWin": 0.14285714285714285,
+      "draw": 0.07142857142857142,
+      "awayWin": 0.7857142857142858,
+      "goals": [
+        0.42857142857142855,
+        2.1785714285714284
+      ],
+      "shots": [
+        4.357142857142857,
+        16.821428571428573
+      ],
+      "onTarget": [
+        3.0714285714285716,
+        11.607142857142858
+      ],
+      "homePossession": 44.142857142857146,
+      "fouls": 11.428571428571429,
+      "cards": 3.5,
+      "durationMs": {
+        "mean": 15254.392857142857,
+        "max": 19593
+      },
+      "activationsPerMatch": {
+        "trickster": 85.11,
+        "ball-winner": 73.18,
+        "interceptor": 53.11,
+        "press-resistant": 40.75,
+        "playmaker": 37.43,
+        "close-control": 22.61,
+        "clinical-finisher": 5.25,
+        "long-ball-specialist": 4.32,
+        "quick-reflexes": 2.57,
+        "fox-in-the-box": 2.29,
+        "pinpoint-crosser": 0.75,
+        "free-kick-specialist": 0.54,
+        "aerial-threat": 0.04,
+        "penalty-taker": 0.04
+      },
+      "linkedEventsPerMatch": {
+        "trickster:dribble": 85.11,
+        "ball-winner:interception": 58.86,
+        "interceptor:interception": 53.11,
+        "press-resistant:dribble": 40.75,
+        "close-control:dribble": 22.61,
+        "ball-winner:tackle": 14.32,
+        "quick-reflexes:save": 2.57,
+        "clinical-finisher:goal": 0.79,
+        "fox-in-the-box:goal": 0.32,
+        "penalty-taker:penalty": 0.04
+      }
+    },
+    {
+      "id": "mirror-league",
+      "label": "Malaysian League XI vs itself",
+      "matches": 28,
+      "homeWin": 0.2857142857142857,
+      "draw": 0.5,
+      "awayWin": 0.2142857142857143,
+      "goals": [
+        0.6785714285714286,
+        0.6071428571428571
+      ],
+      "shots": [
+        8.714285714285714,
+        7.928571428571429
+      ],
+      "onTarget": [
+        4.107142857142857,
+        4.071428571428571
+      ],
+      "homePossession": 50.25,
+      "fouls": 14.642857142857142,
+      "cards": 4.285714285714286,
+      "durationMs": {
+        "mean": 15750.82142857143,
+        "max": 20465
+      },
+      "activationsPerMatch": {
+        "playmaker": 34.5,
+        "ball-winner": 31.04,
+        "fox-in-the-box": 1.25
+      },
+      "linkedEventsPerMatch": {
+        "ball-winner:interception": 26.68,
+        "ball-winner:tackle": 4.36,
+        "fox-in-the-box:goal": 0.14
+      }
+    },
+    {
+      "id": "playstyles-on-vs-off",
+      "label": "European Elite XI with playstyles vs without",
+      "matches": 28,
+      "homeWin": 0.32142857142857145,
+      "draw": 0.5,
+      "awayWin": 0.1785714285714286,
+      "goals": [
+        0.8928571428571429,
+        0.6785714285714286
+      ],
+      "shots": [
+        6.571428571428571,
+        5.857142857142857
+      ],
+      "onTarget": [
+        3.9642857142857144,
+        3.392857142857143
+      ],
+      "homePossession": 50.142857142857146,
+      "fouls": 10.392857142857142,
+      "cards": 2.9285714285714284,
+      "durationMs": {
+        "mean": 11436.464285714286,
+        "max": 16482
+      },
+      "activationsPerMatch": {
+        "press-resistant": 73.5,
+        "ball-winner": 32,
+        "trickster": 26.39,
+        "through-ball-specialist": 0.93,
+        "clinical-finisher": 0.61,
+        "sweeper-keeper": 0.25,
+        "penalty-taker": 0.04
+      },
+      "linkedEventsPerMatch": {
+        "press-resistant:dribble": 73.5,
+        "ball-winner:interception": 26.46,
+        "trickster:dribble": 26.39,
+        "ball-winner:tackle": 5.54,
+        "sweeper-keeper:goalkeeper_claim": 0.25,
+        "penalty-taker:penalty": 0.04,
+        "clinical-finisher:goal": 0.04
+      }
+    }
+  ]
+}

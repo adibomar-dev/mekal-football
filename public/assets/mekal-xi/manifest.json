@@ -1,0 +1,852 @@
+{
+    "baseUrl": "/assets/mekal-xi/",
+    "teams": {
+        "amateur": {
+            "home": "Characters/Kits/Male/Plain/Plain_White.png",
+            "away": "Characters/Kits/Male/Plain/Plain_Black.png"
+        },
+        "malaysian": {
+            "home": "Characters/Kits/Male/Plain/Plain_Yellow.png",
+            "away": "Characters/Kits/Male/Plain/Plain_Black.png"
+        },
+        "asian": {
+            "home": "Characters/Kits/Male/Plain/Plain_Red.png",
+            "away": "Characters/Kits/Male/Plain/Plain_White.png"
+        },
+        "european": {
+            "home": "Characters/Kits/Male/Plain/Plain_SkyBlue.png",
+            "away": "Characters/Kits/Male/Plain/Plain_Navy.png"
+        },
+        "world": {
+            "home": "Characters/Kits/Male/Plain/Plain_Purple.png",
+            "away": "Characters/Kits/Male/Plain/Plain_White.png"
+        },
+        "mekal": {
+            "home": "Characters/Kits/Male/Mekal/Mekal_Home.png",
+            "away": "Characters/Kits/Male/Mekal/Mekal_Away.png",
+            "goalkeeper": "Characters/Kits/Male/Mekal/Mekal_GK_Green.png",
+            "goalkeeperAlternate": "Characters/Kits/Male/Mekal/Mekal_GK_Gray.png"
+        }
+    },
+    "stadium": "Pitch/Stadium_Horizontal_2656x2000.png",
+    "ball": "Props/Balls/Ball_Classic_strip8.png",
+    "characterMetadata": "characters.json",
+    "assets": [
+        {
+            "path": "Characters/Body/Male/Body_Male_Brown.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 107208
+        },
+        {
+            "path": "Characters/Body/Male/Body_Male_Dark.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 107036
+        },
+        {
+            "path": "Characters/Body/Male/Body_Male_Deep.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 107575
+        },
+        {
+            "path": "Characters/Body/Male/Body_Male_Fair.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 105415
+        },
+        {
+            "path": "Characters/Body/Male/Body_Male_Light.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 105538
+        },
+        {
+            "path": "Characters/Body/Male/Body_Male_Medium.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 105941
+        },
+        {
+            "path": "Characters/Body/Male/Body_Male_Porcelain.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 104693
+        },
+        {
+            "path": "Characters/Body/Male/Body_Male_Tan.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 106621
+        },
+        {
+            "path": "Characters/Boots/Male/Boots_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 12943
+        },
+        {
+            "path": "Characters/Boots/Male/Boots_Blue.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 14118
+        },
+        {
+            "path": "Characters/Boots/Male/Boots_Cyan.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 13119
+        },
+        {
+            "path": "Characters/Boots/Male/Boots_Gold.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 13328
+        },
+        {
+            "path": "Characters/Boots/Male/Boots_Neon.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 13169
+        },
+        {
+            "path": "Characters/Boots/Male/Boots_Orange.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 13205
+        },
+        {
+            "path": "Characters/Boots/Male/Boots_Pink.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 14567
+        },
+        {
+            "path": "Characters/Boots/Male/Boots_Red.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 13455
+        },
+        {
+            "path": "Characters/Boots/Male/Boots_Silver.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 13283
+        },
+        {
+            "path": "Characters/Boots/Male/Boots_White.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 11951
+        },
+        {
+            "path": "Characters/Extras/Male/CaptainArmband.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 5367
+        },
+        {
+            "path": "Characters/Extras/Male/Card_Red.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 4195
+        },
+        {
+            "path": "Characters/Extras/Male/Card_Yellow.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 4188
+        },
+        {
+            "path": "Characters/Extras/Male/Shadow.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 6979
+        },
+        {
+            "path": "Characters/FacialHair/Male/Beard/Beard_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 17623
+        },
+        {
+            "path": "Characters/FacialHair/Male/Beard/Beard_Blonde.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 17857
+        },
+        {
+            "path": "Characters/FacialHair/Male/Beard/Beard_Brown.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 17623
+        },
+        {
+            "path": "Characters/FacialHair/Male/Beard/Beard_DarkBrown.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 17471
+        },
+        {
+            "path": "Characters/FacialHair/Male/Beard/Beard_Ginger.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 17722
+        },
+        {
+            "path": "Characters/FacialHair/Male/Beard/Beard_Gray.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 17803
+        },
+        {
+            "path": "Characters/FacialHair/Male/Beard/Beard_Platinum.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 16763
+        },
+        {
+            "path": "Characters/FacialHair/Male/Goatee/Goatee_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 9457
+        },
+        {
+            "path": "Characters/FacialHair/Male/Goatee/Goatee_Blonde.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 9074
+        },
+        {
+            "path": "Characters/FacialHair/Male/Goatee/Goatee_Brown.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 9252
+        },
+        {
+            "path": "Characters/FacialHair/Male/Goatee/Goatee_DarkBrown.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 9275
+        },
+        {
+            "path": "Characters/FacialHair/Male/Goatee/Goatee_Ginger.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 9207
+        },
+        {
+            "path": "Characters/FacialHair/Male/Goatee/Goatee_Gray.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 9050
+        },
+        {
+            "path": "Characters/FacialHair/Male/Goatee/Goatee_Platinum.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 8298
+        },
+        {
+            "path": "Characters/FacialHair/Male/Mustache/Mustache_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 5436
+        },
+        {
+            "path": "Characters/FacialHair/Male/Mustache/Mustache_Blonde.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 5425
+        },
+        {
+            "path": "Characters/FacialHair/Male/Mustache/Mustache_Brown.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 5449
+        },
+        {
+            "path": "Characters/FacialHair/Male/Mustache/Mustache_DarkBrown.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 5430
+        },
+        {
+            "path": "Characters/FacialHair/Male/Mustache/Mustache_Ginger.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 5461
+        },
+        {
+            "path": "Characters/FacialHair/Male/Mustache/Mustache_Gray.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 5415
+        },
+        {
+            "path": "Characters/FacialHair/Male/Mustache/Mustache_Platinum.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 5228
+        },
+        {
+            "path": "Characters/FacialHair/Male/Stubble/Stubble_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 17281
+        },
+        {
+            "path": "Characters/FacialHair/Male/Stubble/Stubble_Blonde.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 17562
+        },
+        {
+            "path": "Characters/FacialHair/Male/Stubble/Stubble_Brown.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 17409
+        },
+        {
+            "path": "Characters/FacialHair/Male/Stubble/Stubble_DarkBrown.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 17286
+        },
+        {
+            "path": "Characters/FacialHair/Male/Stubble/Stubble_Ginger.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 17432
+        },
+        {
+            "path": "Characters/FacialHair/Male/Stubble/Stubble_Gray.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 17474
+        },
+        {
+            "path": "Characters/FacialHair/Male/Stubble/Stubble_Platinum.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 16402
+        },
+        {
+            "path": "Characters/Hair/Male/Afro/Afro_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 37842
+        },
+        {
+            "path": "Characters/Hair/Male/AfroPuffs/AfroPuffs_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 36340
+        },
+        {
+            "path": "Characters/Hair/Male/Bob/Bob_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 32898
+        },
+        {
+            "path": "Characters/Hair/Male/Braids/Braids_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 37901
+        },
+        {
+            "path": "Characters/Hair/Male/Bun/Bun_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 32035
+        },
+        {
+            "path": "Characters/Hair/Male/Buzz/Buzz_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 26727
+        },
+        {
+            "path": "Characters/Hair/Male/Curly/Curly_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 40861
+        },
+        {
+            "path": "Characters/Hair/Male/Dreads/Dreads_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 44673
+        },
+        {
+            "path": "Characters/Hair/Male/HighPonytail/HighPonytail_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 35968
+        },
+        {
+            "path": "Characters/Hair/Male/Long/Long_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 41730
+        },
+        {
+            "path": "Characters/Hair/Male/ManBun/ManBun_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 31192
+        },
+        {
+            "path": "Characters/Hair/Male/Mohawk/Mohawk_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 36492
+        },
+        {
+            "path": "Characters/Hair/Male/Pixie/Pixie_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 30105
+        },
+        {
+            "path": "Characters/Hair/Male/Ponytail/Ponytail_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 36102
+        },
+        {
+            "path": "Characters/Hair/Male/Short/Short_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 29334
+        },
+        {
+            "path": "Characters/Hair/Male/Shoulder/Shoulder_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 36316
+        },
+        {
+            "path": "Characters/Hair/Male/SlickBack/SlickBack_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 29582
+        },
+        {
+            "path": "Characters/Hair/Male/Spiky/Spiky_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 35360
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 55944
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Blue.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 61477
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Cyan.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 59634
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Gray.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 60551
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Green.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 61017
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Lime.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 56484
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Orange.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 60103
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Pink.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 59718
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Purple.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 60097
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Red.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 60263
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Retro.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 65879
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_RetroBlack.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 55467
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Teal.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 60962
+        },
+        {
+            "path": "Characters/Kits/Male/Goalkeeper/GK_Yellow.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 57314
+        },
+        {
+            "path": "Characters/Kits/Male/Mekal/Mekal_Away.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 50933
+        },
+        {
+            "path": "Characters/Kits/Male/Mekal/Mekal_GK_Gray.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 66537
+        },
+        {
+            "path": "Characters/Kits/Male/Mekal/Mekal_GK_Green.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 67217
+        },
+        {
+            "path": "Characters/Kits/Male/Mekal/Mekal_Home.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 50814
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 34942
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_Blue.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 35201
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_DarkGreen.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 35227
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_DarkRed.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 34955
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_Gray.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 34844
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_Green.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 35256
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_Maroon.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 34999
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_Navy.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 35267
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_Orange.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 35072
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_Pink.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 34997
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_Purple.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 35297
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_Red.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 35098
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_SkyBlue.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 34763
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_Teal.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 35448
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_White.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 33196
+        },
+        {
+            "path": "Characters/Kits/Male/Plain/Plain_Yellow.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 34518
+        },
+        {
+            "path": "Characters/Kits/Male/Referee/Referee_Black.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 41154
+        },
+        {
+            "path": "Characters/Kits/Male/Referee/Referee_Blue.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 42832
+        },
+        {
+            "path": "Characters/Kits/Male/Referee/Referee_Cyan.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 42357
+        },
+        {
+            "path": "Characters/Kits/Male/Referee/Referee_Green.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 42914
+        },
+        {
+            "path": "Characters/Kits/Male/Referee/Referee_Pink.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 42326
+        },
+        {
+            "path": "Characters/Kits/Male/Referee/Referee_Red.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 42568
+        },
+        {
+            "path": "Characters/Kits/Male/Referee/Referee_Yellow.png",
+            "width": 288,
+            "height": 3456,
+            "bytes": 42344
+        },
+        {
+            "path": "Pitch/FullPitch_2240x1520.png",
+            "width": 2240,
+            "height": 1520,
+            "bytes": 241295
+        },
+        {
+            "path": "Pitch/Stadium_Horizontal_2656x2000.png",
+            "width": 2656,
+            "height": 2000,
+            "bytes": 824289
+        },
+        {
+            "path": "Props/Balls/Ball_Beach_strip8.png",
+            "width": 80,
+            "height": 10,
+            "bytes": 754
+        },
+        {
+            "path": "Props/Balls/Ball_Classic_strip8.png",
+            "width": 80,
+            "height": 10,
+            "bytes": 559
+        },
+        {
+            "path": "Props/Balls/Ball_Futsal_strip8.png",
+            "width": 80,
+            "height": 10,
+            "bytes": 598
+        },
+        {
+            "path": "Props/Balls/Ball_Gold_strip8.png",
+            "width": 80,
+            "height": 10,
+            "bytes": 697
+        },
+        {
+            "path": "Props/Balls/Ball_Modern_strip8.png",
+            "width": 80,
+            "height": 10,
+            "bytes": 777
+        },
+        {
+            "path": "Props/Balls/Ball_Night_strip8.png",
+            "width": 80,
+            "height": 10,
+            "bytes": 852
+        },
+        {
+            "path": "Props/Balls/Ball_Retro_strip8.png",
+            "width": 80,
+            "height": 10,
+            "bytes": 568
+        },
+        {
+            "path": "Props/Balls/Ball_Shadow.png",
+            "width": 10,
+            "height": 4,
+            "bytes": 85
+        },
+        {
+            "path": "Props/Balls/Ball_Street_strip8.png",
+            "width": 80,
+            "height": 10,
+            "bytes": 624
+        },
+        {
+            "path": "Props/FX/FX_Confetti_strip8.png",
+            "width": 512,
+            "height": 64,
+            "bytes": 1098
+        },
+        {
+            "path": "Props/FX/FX_DizzyStars_strip6.png",
+            "width": 144,
+            "height": 12,
+            "bytes": 294
+        },
+        {
+            "path": "Props/FX/FX_Firework_strip8.png",
+            "width": 384,
+            "height": 48,
+            "bytes": 772
+        },
+        {
+            "path": "Props/FX/FX_GoalNetRipple_strip5.png",
+            "width": 160,
+            "height": 32,
+            "bytes": 322
+        },
+        {
+            "path": "Props/FX/FX_Impact_strip5.png",
+            "width": 120,
+            "height": 24,
+            "bytes": 256
+        },
+        {
+            "path": "Props/FX/FX_KickDust_strip6.png",
+            "width": 192,
+            "height": 16,
+            "bytes": 353
+        },
+        {
+            "path": "Props/FX/FX_SlideDust_strip4.png",
+            "width": 160,
+            "height": 14,
+            "bytes": 413
+        },
+        {
+            "path": "Props/FX/FX_SpeedLines_strip4.png",
+            "width": 128,
+            "height": 24,
+            "bytes": 197
+        },
+        {
+            "path": "Props/FX/FX_Sweat_strip4.png",
+            "width": 48,
+            "height": 12,
+            "bytes": 192
+        },
+        {
+            "path": "Props/FX/FX_WhistleNotes_strip4.png",
+            "width": 80,
+            "height": 20,
+            "bytes": 291
+        },
+        {
+            "path": "Props/Goals/Goal_Back.png",
+            "width": 158,
+            "height": 101,
+            "bytes": 488
+        },
+        {
+            "path": "Props/Goals/Goal_EndLeft.png",
+            "width": 52,
+            "height": 207,
+            "bytes": 1073
+        },
+        {
+            "path": "Props/Goals/Goal_EndRight.png",
+            "width": 52,
+            "height": 207,
+            "bytes": 1099
+        },
+        {
+            "path": "Props/Goals/Goal_Front_strip4.png",
+            "width": 640,
+            "height": 76,
+            "bytes": 964
+        },
+        {
+            "path": "Props/Goals/Goal_Side.png",
+            "width": 60,
+            "height": 64,
+            "bytes": 364
+        },
+        {
+            "path": "Props/Goals/MiniGoal.png",
+            "width": 48,
+            "height": 30,
+            "bytes": 246
+        }
+    ]
+}

@@ -1,0 +1,227 @@
+{
+    "Ball_Classic": {
+        "file": "Props/Balls/Ball_Classic_strip8.png",
+        "frame_w": 10,
+        "frame_h": 10,
+        "frames": 8,
+        "ms": 60,
+        "loop": true,
+        "group": "Balls"
+    },
+    "Ball_Modern": {
+        "file": "Props/Balls/Ball_Modern_strip8.png",
+        "frame_w": 10,
+        "frame_h": 10,
+        "frames": 8,
+        "ms": 60,
+        "loop": true,
+        "group": "Balls"
+    },
+    "Ball_Retro": {
+        "file": "Props/Balls/Ball_Retro_strip8.png",
+        "frame_w": 10,
+        "frame_h": 10,
+        "frames": 8,
+        "ms": 60,
+        "loop": true,
+        "group": "Balls"
+    },
+    "Ball_Futsal": {
+        "file": "Props/Balls/Ball_Futsal_strip8.png",
+        "frame_w": 10,
+        "frame_h": 10,
+        "frames": 8,
+        "ms": 60,
+        "loop": true,
+        "group": "Balls"
+    },
+    "Ball_Night": {
+        "file": "Props/Balls/Ball_Night_strip8.png",
+        "frame_w": 10,
+        "frame_h": 10,
+        "frames": 8,
+        "ms": 60,
+        "loop": true,
+        "group": "Balls"
+    },
+    "Ball_Gold": {
+        "file": "Props/Balls/Ball_Gold_strip8.png",
+        "frame_w": 10,
+        "frame_h": 10,
+        "frames": 8,
+        "ms": 60,
+        "loop": true,
+        "group": "Balls"
+    },
+    "Ball_Beach": {
+        "file": "Props/Balls/Ball_Beach_strip8.png",
+        "frame_w": 10,
+        "frame_h": 10,
+        "frames": 8,
+        "ms": 60,
+        "loop": true,
+        "group": "Balls"
+    },
+    "Ball_Street": {
+        "file": "Props/Balls/Ball_Street_strip8.png",
+        "frame_w": 10,
+        "frame_h": 10,
+        "frames": 8,
+        "ms": 60,
+        "loop": true,
+        "group": "Balls"
+    },
+    "Ball_Shadow": {
+        "file": "Props/Balls/Ball_Shadow.png",
+        "frame_w": 10,
+        "frame_h": 4,
+        "frames": 1,
+        "ms": 100,
+        "loop": false,
+        "group": "Balls"
+    },
+    "Goal_Front": {
+        "file": "Props/Goals/Goal_Front_strip4.png",
+        "frame_w": 160,
+        "frame_h": 76,
+        "frames": 4,
+        "ms": 90,
+        "loop": true,
+        "group": "Goals"
+    },
+    "Goal_Back": {
+        "file": "Props/Goals/Goal_Back.png",
+        "frame_w": 158,
+        "frame_h": 101,
+        "frames": 1,
+        "ms": 120,
+        "loop": false,
+        "group": "Goals"
+    },
+    "Goal_EndLeft": {
+        "file": "Props/Goals/Goal_EndLeft.png",
+        "frame_w": 52,
+        "frame_h": 207,
+        "frames": 1,
+        "ms": 120,
+        "loop": false,
+        "group": "Goals"
+    },
+    "Goal_EndRight": {
+        "file": "Props/Goals/Goal_EndRight.png",
+        "frame_w": 52,
+        "frame_h": 207,
+        "frames": 1,
+        "ms": 120,
+        "loop": false,
+        "group": "Goals"
+    },
+    "Goal_Side": {
+        "file": "Props/Goals/Goal_Side.png",
+        "frame_w": 60,
+        "frame_h": 64,
+        "frames": 1,
+        "ms": 120,
+        "loop": false,
+        "group": "Goals"
+    },
+    "MiniGoal": {
+        "file": "Props/Goals/MiniGoal.png",
+        "frame_w": 48,
+        "frame_h": 30,
+        "frames": 1,
+        "ms": 120,
+        "loop": false,
+        "group": "Goals"
+    },
+    "FX_KickDust": {
+        "file": "Props/FX/FX_KickDust_strip6.png",
+        "frame_w": 32,
+        "frame_h": 16,
+        "frames": 6,
+        "ms": 70,
+        "loop": false,
+        "group": "FX"
+    },
+    "FX_SlideDust": {
+        "file": "Props/FX/FX_SlideDust_strip4.png",
+        "frame_w": 40,
+        "frame_h": 14,
+        "frames": 4,
+        "ms": 70,
+        "loop": true,
+        "group": "FX"
+    },
+    "FX_Impact": {
+        "file": "Props/FX/FX_Impact_strip5.png",
+        "frame_w": 24,
+        "frame_h": 24,
+        "frames": 5,
+        "ms": 60,
+        "loop": false,
+        "group": "FX"
+    },
+    "FX_SpeedLines": {
+        "file": "Props/FX/FX_SpeedLines_strip4.png",
+        "frame_w": 32,
+        "frame_h": 24,
+        "frames": 4,
+        "ms": 60,
+        "loop": true,
+        "group": "FX"
+    },
+    "FX_Confetti": {
+        "file": "Props/FX/FX_Confetti_strip8.png",
+        "frame_w": 64,
+        "frame_h": 64,
+        "frames": 8,
+        "ms": 90,
+        "loop": true,
+        "group": "FX"
+    },
+    "FX_Firework": {
+        "file": "Props/FX/FX_Firework_strip8.png",
+        "frame_w": 48,
+        "frame_h": 48,
+        "frames": 8,
+        "ms": 80,
+        "loop": false,
+        "group": "FX"
+    },
+    "FX_GoalNetRipple": {
+        "file": "Props/FX/FX_GoalNetRipple_strip5.png",
+        "frame_w": 32,
+        "frame_h": 32,
+        "frames": 5,
+        "ms": 70,
+        "loop": false,
+        "group": "FX"
+    },
+    "FX_WhistleNotes": {
+        "file": "Props/FX/FX_WhistleNotes_strip4.png",
+        "frame_w": 20,
+        "frame_h": 20,
+        "frames": 4,
+        "ms": 110,
+        "loop": true,
+        "group": "FX"
+    },
+    "FX_DizzyStars": {
+        "file": "Props/FX/FX_DizzyStars_strip6.png",
+        "frame_w": 24,
+        "frame_h": 12,
+        "frames": 6,
+        "ms": 100,
+        "loop": true,
+        "group": "FX"
+    },
+    "FX_Sweat": {
+        "file": "Props/FX/FX_Sweat_strip4.png",
+        "frame_w": 12,
+        "frame_h": 12,
+        "frames": 4,
+        "ms": 120,
+        "loop": true,
+        "group": "FX"
+    }
+}
