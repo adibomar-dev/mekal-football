@@ -297,7 +297,8 @@ onBeforeUnmount(() => {
     column-gap: var(--space-3);
     width: min(360px, 34%);
     padding-left: calc(var(--marker) + var(--space-4));
-    translate: calc(var(--marker) / -2) calc(var(--marker) / -2);
+    /* Margins rather than `translate`, for the same GSAP reason as .road__card. */
+    margin: calc(var(--marker) / -2) 0 0 calc(var(--marker) / -2);
 }
 
 .road__marker {
@@ -360,14 +361,17 @@ onBeforeUnmount(() => {
     box-shadow: 0 0 0 6px rgb(245 163 11 / 0.15);
 }
 
+/* Centred with inset + align-content, not `translate`: GSAP folds a CSS translate into its own
+   transform when it animates this element, and that offset then survives a switch to the
+   mobile layout (e.g. rotating a phone), pulling the card up over the steps. */
 .road__card {
     position: absolute;
     right: 3%;
-    top: 50%;
+    inset-block: 0;
     display: grid;
+    align-content: center;
     justify-items: center;
     gap: var(--space-3);
-    translate: 0 -50%;
 }
 
 .road__card :deep(.card) {
@@ -422,7 +426,7 @@ onBeforeUnmount(() => {
         top: auto;
         width: auto;
         padding-left: 0;
-        translate: none;
+        margin: 0;
     }
 
     .road__marker {
@@ -433,8 +437,7 @@ onBeforeUnmount(() => {
     .road__card {
         position: relative;
         right: auto;
-        top: auto;
-        translate: none;
+        inset-block: auto;
         margin-top: var(--space-7);
         margin-left: calc((var(--marker) + var(--space-4)) * -1);
     }

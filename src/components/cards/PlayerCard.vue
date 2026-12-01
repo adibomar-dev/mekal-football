@@ -196,7 +196,10 @@ defineExpose({ el: root })
     aspect-ratio: 360 / 540;
     font-size: calc(var(--w) / 20);
     color: var(--c-text);
-    touch-action: pan-y;
+    /* Both directions: cards sit in horizontal rails (squad section on mobile), and `pan-y` alone
+       stopped a swipe that started on a card from scrolling the rail. The tilt is cancelled as
+       soon as the browser takes the gesture (pointercancel). */
+    touch-action: manipulation;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
 }
